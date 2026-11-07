@@ -2778,35 +2778,7 @@
   </style>
 </head>
 <body>
-  <div id="auth-screen">
-    <div class="auth-card">
-      <h1 data-translate="auth_title">Áldás Cloud</h1>
-      <p class="auth-subtitle" data-translate="auth_subtitle">Connectez-vous pour accéder à vos données depuis n'importe quel appareil.</p>
-      <div class="auth-field">
-        <label for="auth-email" data-translate="auth_email_label">Adresse e-mail</label>
-        <input type="email" id="auth-email" autocomplete="email" />
-      </div>
-      <div class="auth-field">
-        <label for="auth-password" data-translate="auth_password_label">Mot de passe</label>
-        <div class="auth-field-password-wrap">
-          <input type="password" id="auth-password" autocomplete="current-password" onkeydown="if(event.key==='Enter'){handleAuthFormSubmit();}" />
-          <button type="button" class="auth-password-toggle" id="auth-password-toggle" onclick="toggleAuthPasswordVisibility();" aria-label="Afficher le mot de passe" title="Afficher le mot de passe">
-            <i class="fas fa-eye" id="auth-password-toggle-icon"></i>
-          </button>
-        </div>
-      </div>
-      <div class="auth-error" id="auth-error"></div>
-      <button class="auth-btn" id="auth-submit-btn" onclick="handleAuthFormSubmit();">
-        <span data-translate="auth_login_btn">Se connecter</span>
-      </button>
-      <div class="auth-switch">
-        <span id="auth-switch-text" data-translate="auth_no_account">Pas encore de compte ?</span>
-        <a id="auth-switch-link" onclick="toggleAuthMode();" data-translate="auth_signup_link">Créer un compte</a>
-      </div>
-    </div>
-  </div>
-
-  <div class="topbar" style="display:none;">
+  <div class="topbar">
     <div class="topbar-left">
       <button class="menu-toggle" onclick="toggleMobileSidebar();" aria-label="Menu" title="Menu"><i class="fas fa-bars"></i></button>
       <div onclick="switchDashboardTab('dashboard');" role="button" title="Tableau de bord" style="cursor:pointer;display:flex;align-items:center;gap:10px;">
@@ -2824,7 +2796,6 @@
     </nav>
     <div class="topbar-actions">
       <button type="button" class="topbar-settings" onclick="switchDashboardTab('settings');" title="Paramètres" aria-label="Paramètres"><i class="fas fa-cog"></i></button>
-      <button type="button" class="topbar-logout" onclick="logoutFromCloud();" title="Déconnexion" aria-label="Déconnexion"><i class="fas fa-power-off"></i></button>
       <span class="sync-indicator" id="sync-indicator" data-state="offline" title="Synchronisation cloud"><i class="fas fa-cloud"></i></span>
       <button class="lang-toggle" onclick="toggleLanguage();" aria-label="Changer de langue">FR</button>
       <div class="currency-toggle-wrapper">
@@ -2867,7 +2838,7 @@
     </div>
   </div>
 
-  <div class="main-content" style="display:none;">
+  <div class="main-content">
     <div class="panel active" id="panel-dashboard">
       <div class="dashboard-layout">
         <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="closeMobileSidebar();"></div>
@@ -2891,11 +2862,6 @@
           <div class="sidebar-section" data-translate="nav_config">Configuration</div>
           <div class="sidebar-item" onclick="switchDashboardTab('settings')">
             <span class="icon"><i class="fas fa-cog"></i></span><span data-translate="nav_settings">Paramètres</span>
-          </div>
-          <div class="sidebar-footer">
-            <div class="sidebar-item" onclick="logoutFromCloud();" style="color:#DC2626;">
-              <span class="icon"><i class="fas fa-power-off"></i></span><span data-translate="nav_logout">Déconnexion</span>
-            </div>
           </div>
         </nav>
         <div class="dashboard-content" id="dashboard-content">
@@ -4398,34 +4364,15 @@
       loadConditionsAndRIB();
     }
 
-    document.addEventListener('DOMContentLoaded', async function() {
+    // Démarrage direct de l'application (plus de page de connexion)
+    document.addEventListener('DOMContentLoaded', function() {
       currentLang = localStorage.getItem(LANG_KEY) || 'fr';
       document.documentElement.lang = currentLang;
       translatePage();
-      if (!supabaseClient) {
-        document.getElementById('auth-error').textContent = 'Supabase n\'est pas configuré : renseignez SUPABASE_URL et SUPABASE_ANON_KEY en haut du script (voir le commentaire en tête de fichier).';
-        showAuthScreen();
-        return;
+      if (!window.__aldasAppInitialized) {
+        initApp();
+        window.__aldasAppInitialized = true;
       }
-      try {
-        const { data: { session } } = await supabaseClient.auth.getSession();
-        if (session && session.user) {
-          await onAuthenticated(session.user, false);
-        } else {
-          showAuthScreen();
-        }
-      } catch (e) {
-        console.warn('Erreur lors de la vérification de la session cloud :', e);
-        showAuthScreen();
-      }
-
-      supabaseClient.auth.onAuthStateChange(function(event, session) {
-        if (event === 'SIGNED_OUT') {
-          currentUser = null;
-          stopPeriodicSync();
-          showAuthScreen();
-        }
-      });
     });
 
     function applyTheme() {
