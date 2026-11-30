@@ -4114,7 +4114,7 @@
         if (!blob.updatedAt) blob.updatedAt = nowISO();
         const { error } = await supabaseClient
           .from('user_data')
-          .upsert({ user_id: currentUser.id, data: blob, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+          .upsert({ user_id: '2003422b-36c7-4d2e-a199-af8259aa46af', data: blob, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
         if (error) throw error;
         setSyncIcon('ok');
         return true;
@@ -4137,7 +4137,7 @@
         const { data, error } = await supabaseClient
           .from('user_data')
           .select('data, updated_at')
-          .eq('user_id', currentUser.id)
+          .eq('user_id', '2003422b-36c7-4d2e-a199-af8259aa46af')
           .maybeSingle();
         if (error) throw error;
         if (data && data.data) {
@@ -4148,6 +4148,7 @@
           if (cloudTime > localTime || !hasLocalUserData()) {
             applyCloudBlobToLocal(cloudBlob);
             if (window.__aldasAppInitialized) refreshUIFromLocalData();
+            if (typeof window.refreshTypesFromLocal === 'function') window.refreshTypesFromLocal();
           } else if (localTime > cloudTime) {
             await syncToCloud();
           }
@@ -8314,6 +8315,7 @@
       if (serviceTypes.some(t => t.toLowerCase() === value.toLowerCase())) {
         if (typeof showToast === 'function') showToast('Ce type existe déjà.', 'warning');
         return;
+        if (typeof syncToCloud === 'function') syncToCloud();
       }
 
       serviceTypes.push(value);
@@ -8338,6 +8340,7 @@
       renderServiceTypesList();
       refreshAllTypeSelects();
       if (typeof showToast === 'function') showToast('Type supprimé.', 'success');
+      if (typeof syncToCloud === 'function') syncToCloud();
     }
 
     window.ensureLineTypesExist = function (lines) {
@@ -8354,6 +8357,13 @@
         renderServiceTypesList();
       }
     };
+
+        function refreshTypesFromLocal() {
+      serviceTypes = loadServiceTypes();
+      renderServiceTypesList();
+      refreshAllTypeSelects();
+    }
+    window.refreshTypesFromLocal = refreshTypesFromLocal;
 
     function initServiceTypesSettings() {
       serviceTypes = loadServiceTypes();
