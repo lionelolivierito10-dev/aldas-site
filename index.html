@@ -1,4 +1,4 @@
-﻿﻿<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
@@ -176,10 +176,42 @@
 
     .sync-indicator {
       display: none;
-      align-items: center; justify-content: center;
+      align-items: center; justify-content: center; position: relative;
       width: 30px; height: 30px; border-radius: 50%; font-size: 0.95rem;
-      background: transparent; border: none; cursor: default;
+      background: transparent; border: none; cursor: pointer; flex-shrink: 0;
     }
+    body.app-ready .sync-indicator { display: inline-flex; }
+    .sync-indicator[data-state="syncing"] i { animation: sync-pulse 1s ease-in-out infinite; }
+    .sync-indicator[data-state="syncing"] { animation: none !important; }
+    @keyframes sync-pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+    .sync-online-count {
+      position: absolute; top: -2px; right: -4px; min-width: 15px; height: 15px; padding: 0 3px;
+      border-radius: 8px; background: var(--secondary); color: #fff; font-size: 0.6rem; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+    }
+    .topbar-logout {
+      display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
+      border: 0; border-radius: 50%; background: transparent; color: var(--text-light); cursor: pointer; flex-shrink: 0;
+    }
+    .topbar-logout:hover { color: var(--accent-red); background: rgba(239,68,68,.08); }
+    body:not(.app-ready) .topbar, body:not(.app-ready) .main-content { visibility: hidden; }
+    .auth-loading { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--text-light); font-size: 0.9rem; padding: 10px 0; }
+    .auth-loading i { color: var(--secondary); font-size: 1.3rem; }
+    .auth-sep { display: flex; align-items: center; gap: 10px; margin: 18px 0 14px; color: var(--text-muted); font-size: 0.78rem; }
+    .auth-sep::before, .auth-sep::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .auth-btn-secondary { background: var(--primary); box-shadow: 0 6px 18px rgba(45,93,103,0.3); }
+    .team-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1rem; font-weight: 700; letter-spacing: 2px;
+      padding: 4px 10px; border-radius: 8px; background: var(--bg); border: 1px dashed var(--border); color: var(--text); }
+    .team-members { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .team-member { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); font-size: 0.82rem; }
+    .team-member-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .team-member-name em { color: var(--text-muted); font-style: normal; }
+    .team-role { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; }
+    .team-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+    .team-dot.online { background: var(--accent-green); box-shadow: 0 0 0 3px rgba(34,197,94,.18); }
+    .team-remove-btn { border: 0; background: transparent; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: 6px; }
+    .team-remove-btn:hover { color: var(--accent-red); background: rgba(239,68,68,.08); }
+    .team-empty { font-size: 0.8rem; color: var(--text-muted); padding: 6px 0; }
     .sync-indicator[data-state="ok"] { color: var(--accent-green); }
     .sync-indicator[data-state="syncing"] { color: var(--accent-orange); animation: sync-spin 1s linear infinite; }
     .sync-indicator[data-state="offline"], .sync-indicator[data-state="error"] { color: var(--accent-red); }
@@ -2831,6 +2863,51 @@
   </style>
 </head>
 <body>
+  <div id="auth-screen" style="display:flex;">
+    <div class="auth-card" id="auth-card-loading">
+      <div class="auth-loading"><i class="fas fa-circle-notch fa-spin"></i><span data-translate="auth_loading">Connexion à votre espace…</span></div>
+    </div>
+
+    <div class="auth-card" id="auth-card-login" style="display:none;">
+      <h1 data-translate="auth_title">Áldás Cloud</h1>
+      <p class="auth-subtitle" data-translate="auth_subtitle">Connectez-vous pour accéder à vos données depuis n'importe quel appareil.</p>
+      <form onsubmit="event.preventDefault(); handleAuthFormSubmit();" autocomplete="on">
+        <div class="auth-field">
+          <label for="auth-email" data-translate="auth_email_label">Adresse e-mail</label>
+          <input type="email" id="auth-email" autocomplete="username" required>
+        </div>
+        <div class="auth-field">
+          <label for="auth-password" data-translate="auth_password_label">Mot de passe</label>
+          <div class="auth-field-password-wrap">
+            <input type="password" id="auth-password" autocomplete="current-password" required>
+            <button type="button" class="auth-password-toggle" id="auth-password-toggle" onclick="toggleAuthPasswordVisibility();" title="Afficher le mot de passe"><i class="fas fa-eye" id="auth-password-toggle-icon"></i></button>
+          </div>
+        </div>
+        <div class="auth-error" id="auth-error"></div>
+        <button type="submit" class="auth-btn" id="auth-submit-btn"><span data-translate="auth_login_btn">Se connecter</span></button>
+      </form>
+      <div class="auth-switch"><span id="auth-switch-text" data-translate="auth_no_account">Pas encore de compte ?</span> <a id="auth-switch-link" onclick="toggleAuthMode();" data-translate="auth_signup_link">Créer un compte</a></div>
+    </div>
+
+    <div class="auth-card" id="auth-card-workspace" style="display:none;">
+      <h1 data-translate="ws_title">Espace d'équipe</h1>
+      <p class="auth-subtitle" data-translate="ws_subtitle">Toutes les personnes d'un même espace partagent les devis, factures et clients, synchronisés en temps réel.</p>
+      <div class="auth-field">
+        <label for="ws-code" data-translate="ws_join_label">Rejoindre avec un code d'invitation</label>
+        <input type="text" id="ws-code" placeholder="EX: 8F3A1C2B" autocomplete="off" style="text-transform:uppercase;" onkeydown="if(event.key==='Enter'){event.preventDefault();joinWorkspaceFromForm();}">
+      </div>
+      <button type="button" class="auth-btn" id="ws-join-btn" onclick="joinWorkspaceFromForm();"><span data-translate="ws_join_btn">Rejoindre l'équipe</span></button>
+      <div class="auth-sep"><span data-translate="ws_or">ou</span></div>
+      <div class="auth-field">
+        <label for="ws-name" data-translate="ws_create_label">Créer un nouvel espace (vous en serez le propriétaire)</label>
+        <input type="text" id="ws-name" placeholder="Nom de l'entreprise" autocomplete="organization" onkeydown="if(event.key==='Enter'){event.preventDefault();createWorkspaceFromForm();}">
+      </div>
+      <button type="button" class="auth-btn auth-btn-secondary" id="ws-create-btn" onclick="createWorkspaceFromForm();"><span data-translate="ws_create_btn">Créer l'espace</span></button>
+      <div class="auth-error" id="ws-error" style="margin-top:12px;"></div>
+      <div class="auth-switch"><span id="ws-current-user"></span> · <a onclick="logoutFromCloud();" data-translate="nav_logout">Déconnexion</a></div>
+    </div>
+  </div>
+
   <div class="topbar">
     <div class="topbar-left">
       <button class="menu-toggle" onclick="toggleMobileSidebar();" aria-label="Menu" title="Menu"><i class="fas fa-bars"></i></button>
@@ -2849,7 +2926,7 @@
     </nav>
     <div class="topbar-actions">
       <button type="button" class="topbar-settings" onclick="switchDashboardTab('settings');" title="Paramètres" aria-label="Paramètres"><i class="fas fa-cog"></i></button>
-      <span class="sync-indicator" id="sync-indicator" data-state="offline" title="Synchronisation cloud"><i class="fas fa-cloud"></i></span>
+      <button type="button" class="sync-indicator" id="sync-indicator" data-state="offline" title="Synchronisation cloud" onclick="manualSync();" aria-label="Synchroniser"><i class="fas fa-cloud"></i><span class="sync-online-count" style="display:none;"></span></button>
       <button class="lang-toggle" onclick="toggleLanguage();" aria-label="Changer de langue">FR</button>
       <div class="currency-toggle-wrapper">
         <button class="currency-toggle" onclick="toggleCurrencyDropdown();" aria-label="Changer de devise">
@@ -2888,6 +2965,7 @@
           </button>
         </div>
       </div>
+      <button type="button" class="topbar-logout" onclick="logoutFromCloud();" title="Déconnexion" aria-label="Déconnexion"><i class="fas fa-right-from-bracket"></i></button>
     </div>
   </div>
 
@@ -3046,6 +3124,33 @@
           <div id="tab-settings" style="display:none;">
             <div class="dashboard-header"><h1 data-translate="nav_settings">Paramètres</h1></div>
             <div class="settings-content">
+              <div class="settings-section" id="team-section">
+                <div class="settings-section-title"><i class="fas fa-users"></i> <span data-translate="team_title">Équipe &amp; synchronisation</span></div>
+                <div class="settings-section-desc" data-translate="team_desc">Toutes les personnes de cet espace travaillent sur les mêmes devis, factures et clients. Les modifications apparaissent en direct sur les autres appareils.</div>
+                <div class="settings-row"><span class="settings-row-label" data-translate="team_workspace">Espace</span><div class="settings-row-control"><strong id="team-ws-name">-</strong></div></div>
+                <div class="settings-row"><span class="settings-row-label" data-translate="team_invite_code">Code d'invitation</span>
+                  <div class="settings-row-control" style="gap:8px;flex-wrap:wrap;">
+                    <code class="team-code" id="team-invite-code">-</code>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="copyInviteCode();"><i class="fas fa-copy"></i> <span data-translate="team_copy">Copier</span></button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="team-regen-code-btn" onclick="regenerateInviteCode();" style="display:none;"><i class="fas fa-rotate"></i> <span data-translate="team_regen">Changer</span></button>
+                  </div>
+                </div>
+                <div class="settings-section-desc" style="margin-top:-4px;" data-translate="team_invite_help">Pour ajouter quelqu'un : il crée un compte sur cette application, puis saisit ce code.</div>
+                <div class="settings-row"><span class="settings-row-label" data-translate="team_logged_as">Connecté en tant que</span><div class="settings-row-control"><span id="team-user-email">-</span></div></div>
+                <div class="settings-row"><span class="settings-row-label" data-translate="team_sync_status">Synchronisation</span>
+                  <div class="settings-row-control" style="gap:8px;flex-wrap:wrap;">
+                    <span id="team-sync-status" style="font-size:0.8rem;color:var(--text-light);">-</span>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="manualSync();"><i class="fas fa-rotate"></i> <span data-translate="team_sync_now">Synchroniser</span></button>
+                  </div>
+                </div>
+                <div class="settings-section-title" style="font-size:0.85rem;margin-top:14px;" data-translate="team_members">Membres</div>
+                <div class="team-members" id="team-members"></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="importLegacyCloudData(true);"><i class="fas fa-cloud-arrow-down"></i> <span data-translate="legacy_import_btn">Récupérer l'ancienne sauvegarde cloud</span></button>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="logoutFromCloud();"><i class="fas fa-right-from-bracket"></i> <span data-translate="nav_logout">Déconnexion</span></button>
+                </div>
+              </div>
+
                       <div class="settings-section">
           <div class="settings-section-title">Types de prestations</div>
           <div class="settings-section-desc">
@@ -3160,12 +3265,12 @@
                 <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:12px;">
                   <div style="display:flex;align-items:center;gap:8px;">
                     <span style="font-size:0.75rem;color:var(--text-light);" data-translate="settings_bg_opacity">Opacité</span>
-                    <input type="range" min="0" max="100" value="15" oninput="updateBgOpacity(this.value);" style="width:120px;">
+                    <input type="range" id="bg-opacity-range" min="0" max="100" value="15" oninput="updateBgOpacity(this.value);" style="width:120px;">
                     <span id="opacity-value" style="font-size:0.75rem;font-weight:600;color:var(--text);">15%</span>
                   </div>
                   <div style="display:flex;align-items:center;gap:8px;">
                     <span style="font-size:0.75rem;color:var(--text-light);" data-translate="settings_bg_size">Taille</span>
-                    <input type="range" min="20" max="150" value="100" oninput="updateBgSize(this.value);" style="width:120px;">
+                    <input type="range" id="bg-size-range" min="20" max="150" value="100" oninput="updateBgSize(this.value);" style="width:120px;">
                     <span id="size-value" style="font-size:0.75rem;font-weight:600;color:var(--text);">100%</span>
                   </div>
                 </div>
@@ -3501,21 +3606,47 @@
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
 
-    const CLOUD_DATA_KEYS = [
-      'aldas_documents_v2', 'aldas_clients', 'aldas_sequences', 'aldas_theme',
-      'aldas_lang', 'aldas_company_logo', 'aldas_bg_image', 'aldas_bg_opacity',
-      'aldas_bg_size', 'aldas_cgv_content_fr', 'aldas_cgv_content_en',
-      'aldas_footer_content', 'aldas_emitter_info', 'aldas_rib_info',
-      'aldas_dashboard_currency', 'aldas_conditions_rib'
+    // ============================================================
+    // SYNCHRONISATION MULTI-UTILISATEURS (espace d'équipe Supabase)
+    // Chaque document, client et réglage partagé est un enregistrement séparé
+    // dans la table gestfac_records : deux personnes peuvent travailler en même
+    // temps sur des documents différents sans s'écraser.
+    // ============================================================
+    const SYNC_TABLE = 'gestfac_records';
+    const SERVICE_TYPES_SHARED_KEY = 'gestfac_service_types';
+    // Réglages partagés par toute l'équipe (le thème, la langue et la devise d'affichage restent propres à chaque appareil)
+    const SHARED_SETTING_KEYS = [
+      SEQUENCE_KEY, LOGO_KEY, BG_KEY, BG_OPACITY_KEY, BG_SIZE_KEY, CGV_KEY_FR, CGV_KEY_EN,
+      FOOTER_KEY, EMITTER_KEY, RIB_KEY, CONDITIONS_RIB_KEY, SERVICE_TYPES_SHARED_KEY
     ];
-    const CLOUD_UPDATED_AT_KEY = 'aldas_updated_at';
-    const CLOUD_OWNER_KEY = 'aldas_cache_owner';
+    const SYNC_WATCHED_KEYS = [STORAGE_KEY, CLIENTS_KEY].concat(SHARED_SETTING_KEYS);
+    const COLLECTION_STORAGE = { doc: STORAGE_KEY, client: CLIENTS_KEY };
+    const SYNC_META = {
+      ws: 'gestfac_cache_ws', wsInfo: 'gestfac_cache_ws_info', user: 'gestfac_cache_user',
+      shadow: 'gestfac_sync_shadow', pending: 'gestfac_sync_pending', cursor: 'gestfac_sync_cursor',
+      device: 'gestfac_device_id'
+    };
+    const LEGACY_OWNER_KEY = 'aldas_cache_owner';
+    const LEGACY_UPDATED_AT_KEY = 'aldas_updated_at';
+    const LEGACY_SHARED_USER_ID = '2003422b-36c7-4d2e-a199-af8259aa46af';
+    const DELETED_MARK = '__deleted__';
 
     let currentUser = null;
-    let isCloudSyncing = false;
-    let cloudPushTimeout = null;
-    let periodicSyncInterval = null;
+    let currentWorkspace = null;      // { id, name, invite_code, role }
     let authMode = 'login';
+    let syncEnabled = false;
+    let loggingOut = false;
+    let syncShadow = {};              // empreinte de ce que le serveur possède, par enregistrement
+    let syncPending = {};             // enregistrements modifiés localement, pas encore envoyés
+    let syncCursor = null;            // dernier updated_at serveur reçu
+    let scanTimer = null, flushTimer = null, flushInFlight = false, flushAgain = false;
+    let periodicSyncInterval = null, realtimeChannel = null, presenceChannel = null;
+    let uiRefreshTimer = null, metaSaveTimer = null, syncErrorShown = false;
+    let syncStateName = 'offline', lastSyncAt = null;
+    let teamMembers = [], onlineUsers = {};
+    let editorDirty = false;
+    const pendingUI = { docIds: [], settings: false, types: false };
+    const dirtyStorageKeys = new Set();
     
     const DEFAULT_FOOTER = '';
 
@@ -3731,7 +3862,30 @@
         toast_sync_ok: 'Données synchronisées avec le cloud',
         toast_sync_error: 'Erreur de synchronisation cloud, nouvelle tentative automatique',
         toast_offline: 'Hors ligne : vos données sont enregistrées localement',
-        stack_docs: '{n} documents', stack_last: 'Dernier', stack_open: 'Déployer', stack_close: 'Fermer'
+        stack_docs: '{n} documents', stack_last: 'Dernier', stack_open: 'Déployer', stack_close: 'Fermer',
+        auth_loading: 'Connexion à votre espace…',
+        sync_state_ok: 'Synchronisé avec l\'équipe', sync_state_syncing: 'Synchronisation en cours…',
+        sync_state_offline: 'Hors ligne (enregistré sur l\'appareil)', sync_state_error: 'Erreur de synchronisation (nouvel essai automatique)',
+        sync_pending: '{n} modification(s) en attente d\'envoi', sync_online: '{n} personnes connectées', sync_last: 'dernière synchro {time}',
+        sync_doc_updated: 'Ce document vient d\'être modifié par un autre utilisateur', sync_doc_removed: 'Ce document a été supprimé par un autre utilisateur',
+        sync_lib_missing: 'Service cloud indisponible (connexion internet requise) : travail sur les données de cet appareil.',
+        logout_unsaved_confirm: 'Certaines modifications n\'ont pas encore pu être envoyées au cloud. Se déconnecter maintenant les effacerait de cet appareil.\n\nSe déconnecter quand même ?',
+        ws_title: 'Espace d\'équipe', ws_subtitle: 'Toutes les personnes d\'un même espace partagent les devis, factures et clients, synchronisés en temps réel.',
+        ws_join_label: 'Rejoindre avec un code d\'invitation', ws_join_btn: 'Rejoindre l\'équipe', ws_or: 'ou',
+        ws_create_label: 'Créer un nouvel espace (vous en serez le propriétaire)', ws_create_btn: 'Créer l\'espace',
+        ws_code_required: 'Saisissez le code d\'invitation.', ws_code_invalid: 'Code d\'invitation invalide.',
+        ws_db_missing: 'La base Supabase n\'est pas encore configurée : exécutez le fichier gestfac-supabase.sql dans Supabase (SQL Editor), puis réessayez.',
+        ws_created_toast: 'Espace créé. Partagez le code d\'invitation (Paramètres) avec votre équipe.', ws_joined_toast: 'Vous avez rejoint l\'espace {name}',
+        team_title: 'Équipe & synchronisation', team_desc: 'Toutes les personnes de cet espace travaillent sur les mêmes devis, factures et clients. Les modifications apparaissent en direct sur les autres appareils.',
+        team_workspace: 'Espace', team_invite_code: 'Code d\'invitation', team_copy: 'Copier', team_regen: 'Changer',
+        team_invite_help: 'Pour ajouter quelqu\'un : il crée un compte sur cette application, puis saisit ce code.',
+        team_logged_as: 'Connecté en tant que', team_sync_status: 'Synchronisation', team_sync_now: 'Synchroniser', team_members: 'Membres',
+        team_loading: 'Chargement des membres…', team_online: 'En ligne', team_offline: 'Hors ligne', team_you: 'vous',
+        team_owner: 'Propriétaire', team_member: 'Membre', team_code_copied: 'Code d\'invitation copié',
+        team_regen_confirm: 'Créer un nouveau code d\'invitation ? L\'ancien ne fonctionnera plus.', team_code_changed: 'Nouveau code d\'invitation créé',
+        team_remove_confirm: 'Retirer {name} de l\'équipe ?',
+        legacy_import_btn: 'Récupérer l\'ancienne sauvegarde cloud', legacy_none: 'Aucune ancienne sauvegarde cloud trouvée pour ce compte',
+        legacy_imported: 'Ancienne sauvegarde récupérée ({n} élément(s) ajouté(s))'
       },
       en: {
         app_subtitle: 'Document Management & Pro Invoicing',
@@ -3911,7 +4065,30 @@
         toast_sync_ok: 'Data synced with the cloud',
         toast_sync_error: 'Cloud sync error, retrying automatically',
         toast_offline: 'Offline: your data is saved locally',
-        stack_docs: '{n} documents', stack_last: 'Latest', stack_open: 'Expand', stack_close: 'Close'
+        stack_docs: '{n} documents', stack_last: 'Latest', stack_open: 'Expand', stack_close: 'Close',
+        auth_loading: 'Connecting to your workspace…',
+        sync_state_ok: 'Synced with your team', sync_state_syncing: 'Syncing…',
+        sync_state_offline: 'Offline (saved on this device)', sync_state_error: 'Sync error (retrying automatically)',
+        sync_pending: '{n} change(s) waiting to be sent', sync_online: '{n} people online', sync_last: 'last sync {time}',
+        sync_doc_updated: 'This document was just changed by another user', sync_doc_removed: 'This document was deleted by another user',
+        sync_lib_missing: 'Cloud service unavailable (internet required): working on this device\'s data.',
+        logout_unsaved_confirm: 'Some changes could not be sent to the cloud yet. Logging out now would erase them from this device.\n\nLog out anyway?',
+        ws_title: 'Team workspace', ws_subtitle: 'Everyone in the same workspace shares quotes, invoices and clients, synced in real time.',
+        ws_join_label: 'Join with an invite code', ws_join_btn: 'Join the team', ws_or: 'or',
+        ws_create_label: 'Create a new workspace (you will be the owner)', ws_create_btn: 'Create workspace',
+        ws_code_required: 'Enter the invite code.', ws_code_invalid: 'Invalid invite code.',
+        ws_db_missing: 'The Supabase database is not set up yet: run gestfac-supabase.sql in Supabase (SQL Editor), then try again.',
+        ws_created_toast: 'Workspace created. Share the invite code (Settings) with your team.', ws_joined_toast: 'You joined the workspace {name}',
+        team_title: 'Team & sync', team_desc: 'Everyone in this workspace works on the same quotes, invoices and clients. Changes appear live on other devices.',
+        team_workspace: 'Workspace', team_invite_code: 'Invite code', team_copy: 'Copy', team_regen: 'Change',
+        team_invite_help: 'To add someone: they create an account in this app, then enter this code.',
+        team_logged_as: 'Signed in as', team_sync_status: 'Sync', team_sync_now: 'Sync now', team_members: 'Members',
+        team_loading: 'Loading members…', team_online: 'Online', team_offline: 'Offline', team_you: 'you',
+        team_owner: 'Owner', team_member: 'Member', team_code_copied: 'Invite code copied',
+        team_regen_confirm: 'Create a new invite code? The old one will stop working.', team_code_changed: 'New invite code created',
+        team_remove_confirm: 'Remove {name} from the team?',
+        legacy_import_btn: 'Recover the old cloud backup', legacy_none: 'No old cloud backup found for this account',
+        legacy_imported: 'Old backup recovered ({n} item(s) added)'
       }
     };
 
@@ -4054,115 +4231,540 @@
     }
     function nowISO() { return new Date().toISOString(); }
 
-    function setSyncIcon(state) {
-      const el = document.getElementById('sync-indicator');
-      if (!el) return;
-      el.setAttribute('data-state', state);
-      const titles = {
-        ok: 'Synchronisé avec le cloud',
-        syncing: 'Synchronisation en cours…',
-        offline: 'Hors ligne',
-        error: 'Erreur de synchronisation'
+    // ---------- Accès "brut" au stockage local (sans déclencher la synchronisation) ----------
+    const nativeLocalStorageSetItem = Storage.prototype.setItem;
+    const nativeLocalStorageRemoveItem = Storage.prototype.removeItem;
+    const LS_IS_NATIVE = (function() { try { return window.localStorage instanceof Storage; } catch (e) { return false; } })();
+    let rawSetItem, rawRemoveItem;
+    if (LS_IS_NATIVE) {
+      rawSetItem = function(k, v) { nativeLocalStorageSetItem.call(window.localStorage, k, v); };
+      rawRemoveItem = function(k) { nativeLocalStorageRemoveItem.call(window.localStorage, k); };
+      Storage.prototype.setItem = function(key, value) {
+        nativeLocalStorageSetItem.call(this, key, value);
+        if (this === window.localStorage) onStorageWrite(key);
       };
-      el.title = titles[state] || '';
+      Storage.prototype.removeItem = function(key) {
+        nativeLocalStorageRemoveItem.call(this, key);
+        if (this === window.localStorage) onStorageWrite(key);
+      };
+    } else {
+      const fakeSet = window.localStorage.setItem.bind(window.localStorage);
+      const fakeRemove = window.localStorage.removeItem.bind(window.localStorage);
+      rawSetItem = fakeSet; rawRemoveItem = fakeRemove;
+      window.localStorage.setItem = function(k, v) { fakeSet(k, v); onStorageWrite(k); };
+      window.localStorage.removeItem = function(k) { fakeRemove(k); onStorageWrite(k); };
+    }
+    function nget(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+    function nset(k, v) {
+      try { rawSetItem(k, v); return true; }
+      catch (e) { console.warn('Stockage local plein ou indisponible :', e); return false; }
+    }
+    function nremove(k) { try { rawRemoveItem(k); } catch (e) {} }
+
+    function onStorageWrite(key) {
+      if (SYNC_WATCHED_KEYS.indexOf(key) === -1) return;
+      dirtyStorageKeys.add(key);
+      if (!syncEnabled) return;
+      clearTimeout(scanTimer);
+      scanTimer = setTimeout(function() { consumeDirtyKeys(); scheduleFlush(500); }, 250);
+    }
+    function consumeDirtyKeys() {
+      if (!dirtyStorageKeys.size) return false;
+      const keys = new Set(dirtyStorageKeys);
+      dirtyStorageKeys.clear();
+      return scanLocalChanges(keys);
     }
 
-    function collectLocalDataBlob() {
-      const blob = {};
-      CLOUD_DATA_KEYS.forEach(function(k) { blob[k] = localStorage.getItem(k); });
-      blob.updatedAt = localStorage.getItem(CLOUD_UPDATED_AT_KEY) || null;
-      return blob;
-    }
-
-    function hasLocalUserData() {
-      return CLOUD_DATA_KEYS.some(function(k) {
-        try { return localStorage.getItem(k) !== null; } catch (e) { return false; }
-      });
-    }
-
-    function applyCloudBlobToLocal(blob) {
-      CLOUD_DATA_KEYS.forEach(function(k) {
-        if (Object.prototype.hasOwnProperty.call(blob, k) && blob[k] !== null && blob[k] !== undefined) {
-          nativeLocalStorageSetItem.call(localStorage, k, blob[k]);
-        }
-      });
-      if (blob.updatedAt) nativeLocalStorageSetItem.call(localStorage, CLOUD_UPDATED_AT_KEY, blob.updatedAt);
-    }
-
-    function wipeLocalUserData() {
-      clearTimeout(cloudPushTimeout);
-      cloudPushTimeout = null;
-      CLOUD_DATA_KEYS.concat([CLOUD_UPDATED_AT_KEY, CGV_LAST_SAVED_LANG]).forEach(function(k) {
-        try { nativeLocalStorageRemoveItem.call(localStorage, k); } catch (e) {}
-      });
-    }
-
-    function scheduleCloudPush() {
-      if (!currentUser || !supabaseClient) return;
-      clearTimeout(cloudPushTimeout);
-      cloudPushTimeout = setTimeout(function() { syncToCloud(); }, 1500);
-    }
-
-    async function syncToCloud() {
-      if (!currentUser || !supabaseClient) return false;
-      if (!navigator.onLine) { setSyncIcon('offline'); return false; }
-      if (!hasLocalUserData()) return true;
-      isCloudSyncing = true;
-      setSyncIcon('syncing');
-      try {
-        const blob = collectLocalDataBlob();
-        if (!blob.updatedAt) blob.updatedAt = nowISO();
-        const { error } = await supabaseClient
-          .from('user_data')
-          .upsert({ user_id: '2003422b-36c7-4d2e-a199-af8259aa46af', data: blob, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
-        if (error) throw error;
-        setSyncIcon('ok');
-        return true;
-      } catch (e) {
-        console.warn('Erreur de synchronisation cloud (syncToCloud) :', e);
-        setSyncIcon('error');
-        toast(t('toast_sync_error'), 'error');
-        return false;
-      } finally {
-        isCloudSyncing = false;
+    // ---------- Empreintes (pour savoir ce qui a changé) ----------
+    function stableStringify(v) {
+      if (v === null || v === undefined || typeof v !== 'object') {
+        const s = JSON.stringify(v === undefined ? null : v);
+        return s === undefined ? 'null' : s;
       }
+      if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']';
+      return '{' + Object.keys(v).filter(function(k) { return v[k] !== undefined && typeof v[k] !== 'function'; }).sort()
+        .map(function(k) { return JSON.stringify(k) + ':' + stableStringify(v[k]); }).join(',') + '}';
+    }
+    function hashStr(str) {
+      let h1 = 0xdeadbeef ^ str.length, h2 = 0x41c6ce57 ^ str.length;
+      for (let i = 0, ch; i < str.length; i++) {
+        ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36) + '.' + str.length;
+    }
+    function fingerprint(data) { return hashStr(stableStringify(data)); }
+    function recordKey(c, id) { return c + ':' + id; }
+    function readMap(storageKey) {
+      try {
+        const o = JSON.parse(nget(storageKey) || '{}');
+        return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+      } catch (e) { return {}; }
     }
 
-    async function syncFromCloud(notify) {
-      if (!currentUser || !supabaseClient) return;
-      if (!navigator.onLine) { setSyncIcon('offline'); return; }
-      isCloudSyncing = true;
-      setSyncIcon('syncing');
-      try {
-        const { data, error } = await supabaseClient
-          .from('user_data')
-          .select('data, updated_at')
-          .eq('user_id', '2003422b-36c7-4d2e-a199-af8259aa46af')
-          .maybeSingle();
-        if (error) throw error;
-        if (data && data.data) {
-          const cloudBlob = data.data;
-          const localBlob = collectLocalDataBlob();
-          const cloudTime = new Date(cloudBlob.updatedAt || data.updated_at || 0).getTime() || 0;
-          const localTime = (hasLocalUserData() && localBlob.updatedAt) ? (new Date(localBlob.updatedAt).getTime() || 0) : 0;
-          if (cloudTime > localTime || !hasLocalUserData()) {
-            applyCloudBlobToLocal(cloudBlob);
-            if (window.__aldasAppInitialized) refreshUIFromLocalData();
-            if (typeof window.refreshTypesFromLocal === 'function') window.refreshTypesFromLocal();
-          } else if (localTime > cloudTime) {
-            await syncToCloud();
+    // ---------- Métadonnées de synchronisation (persistées : rien n'est perdu hors ligne) ----------
+    function loadSyncMeta() {
+      try { syncShadow = JSON.parse(nget(SYNC_META.shadow) || '{}') || {}; } catch (e) { syncShadow = {}; }
+      try { syncPending = JSON.parse(nget(SYNC_META.pending) || '{}') || {}; } catch (e) { syncPending = {}; }
+      syncCursor = nget(SYNC_META.cursor) || null;
+    }
+    function saveSyncMeta(immediate) {
+      clearTimeout(metaSaveTimer);
+      const write = function() {
+        nset(SYNC_META.shadow, JSON.stringify(syncShadow));
+        nset(SYNC_META.pending, JSON.stringify(syncPending));
+        if (syncCursor) nset(SYNC_META.cursor, syncCursor); else nremove(SYNC_META.cursor);
+      };
+      if (immediate) write(); else metaSaveTimer = setTimeout(write, 150);
+    }
+    function pendingCount() { return Object.keys(syncPending).length; }
+    function markPending(k, c, id) { syncPending[k] = { c: c, id: id, v: Date.now() + Math.random() }; }
+
+    // Compare le stockage local avec ce que le serveur possède et note les différences à envoyer
+    function scanLocalChanges(keys) {
+      const ks = keys || new Set(SYNC_WATCHED_KEYS);
+      let changed = false;
+      ['doc', 'client'].forEach(function(c) {
+        if (!ks.has(COLLECTION_STORAGE[c])) return;
+        const map = readMap(COLLECTION_STORAGE[c]);
+        const seen = {};
+        Object.keys(map).forEach(function(id) {
+          const k = recordKey(c, id);
+          seen[k] = true;
+          const fp = fingerprint(map[id]);
+          if (syncShadow[k] !== fp) { if (!syncPending[k]) { markPending(k, c, id); changed = true; } else { syncPending[k].v = Date.now() + Math.random(); changed = true; } }
+          else if (syncPending[k]) { delete syncPending[k]; changed = true; }
+        });
+        const prefix = c + ':';
+        Object.keys(syncShadow).forEach(function(k) {
+          if (k.indexOf(prefix) === 0 && !seen[k] && syncShadow[k] !== DELETED_MARK && !syncPending[k]) {
+            markPending(k, c, k.slice(prefix.length)); changed = true;
           }
-        } else {
-          await syncToCloud();
+        });
+      });
+      SHARED_SETTING_KEYS.forEach(function(sk) {
+        if (!ks.has(sk)) return;
+        const raw = nget(sk);
+        const k = recordKey('setting', sk);
+        const fp = raw === null ? DELETED_MARK : fingerprint({ v: raw });
+        const sh = syncShadow[k];
+        if (sh === undefined && raw === null) { if (syncPending[k]) { delete syncPending[k]; changed = true; } return; }
+        if (sh !== fp) { if (!syncPending[k]) markPending(k, 'setting', sk); else syncPending[k].v = Date.now() + Math.random(); changed = true; }
+        else if (syncPending[k]) { delete syncPending[k]; changed = true; }
+      });
+      if (changed) { saveSyncMeta(); updateSyncIndicatorTitle(); }
+      return changed;
+    }
+
+    function mergeSequences(localRaw, remoteRaw) {
+      let a = {}, b = {};
+      try { a = JSON.parse(localRaw || '{}') || {}; } catch (e) {}
+      try { b = JSON.parse(remoteRaw || '{}') || {}; } catch (e) {}
+      const out = {};
+      ['quote', 'invoice', 'credit', 'deposit'].concat(Object.keys(a), Object.keys(b)).forEach(function(k) {
+        out[k] = Math.max(parseInt(a[k], 10) || 0, parseInt(b[k], 10) || 0);
+      });
+      return JSON.stringify(out);
+    }
+
+    // ---------- Application des modifications venues du serveur ----------
+    function applyRemoteRecords(records, opts) {
+      opts = opts || {};
+      if (!records || !records.length) return 0;
+      consumeDirtyKeys(); // d'abord, enregistrer les modifications locales encore non notées
+      const maps = {}, mapsDirty = {};
+      const getMap = function(c) { return maps[c] || (maps[c] = readMap(COLLECTION_STORAGE[c])); };
+      let applied = 0;
+      records.forEach(function(r) {
+        if (!r || !r.record_id) return;
+        if (r.updated_at && (!syncCursor || r.updated_at > syncCursor)) syncCursor = r.updated_at;
+        const c = r.collection, id = r.record_id, k = recordKey(c, id);
+        if (c !== 'doc' && c !== 'client' && c !== 'setting') return;
+        if (c === 'setting' && SHARED_SETTING_KEYS.indexOf(id) === -1) return;
+        const isDel = !!r.deleted || r.data === null || r.data === undefined;
+        const remoteFp = isDel ? DELETED_MARK : fingerprint(r.data);
+        if (syncPending[k]) {
+          // Modification locale pas encore envoyée : elle a priorité (elle sera envoyée juste après)
+          if (syncShadow[k] !== undefined) return;
+          // Appareil jamais synchronisé : on garde la version la plus récente
+          if (c === 'doc' && !isDel) {
+            const loc = getMap('doc')[id];
+            if (loc && String(loc.updatedAt || '') > String((r.data && r.data.updatedAt) || '')) return;
+          }
+          if (c === 'setting' && id === SEQUENCE_KEY) { /* fusion ci-dessous */ }
+          delete syncPending[k];
+        } else if (syncShadow[k] === remoteFp) {
+          return; // déjà à jour (écho de notre propre envoi, par exemple)
         }
-        setSyncIcon('ok');
-        if (notify) toast(t('toast_sync_ok'), 'success');
-      } catch (e) {
-        console.warn('Erreur de synchronisation cloud (syncFromCloud) :', e);
-        setSyncIcon('error');
-      } finally {
-        isCloudSyncing = false;
+        syncShadow[k] = remoteFp;
+        applied++;
+        if (c === 'doc' || c === 'client') {
+          const m = getMap(c);
+          if (isDel) { if (m[id] !== undefined) { delete m[id]; mapsDirty[c] = true; } }
+          else { m[id] = r.data; mapsDirty[c] = true; }
+          if (c === 'doc') pendingUI.docIds.push(id);
+        } else {
+          const raw = isDel ? null : (r.data && typeof r.data.v === 'string' ? r.data.v : null);
+          if (id === SEQUENCE_KEY && raw !== null) {
+            const merged = mergeSequences(nget(SEQUENCE_KEY), raw);
+            nset(SEQUENCE_KEY, merged);
+            if (fingerprint({ v: merged }) !== remoteFp) markPending(k, 'setting', id);
+          } else if (raw === null) nremove(id);
+          else if (!nset(id, raw)) { delete syncShadow[k]; }
+          pendingUI.settings = true;
+          if (id === SERVICE_TYPES_SHARED_KEY) pendingUI.types = true;
+        }
+      });
+      Object.keys(mapsDirty).forEach(function(c) {
+        if (!nset(COLLECTION_STORAGE[c], JSON.stringify(maps[c]))) toast(t('toast_storage_full'), 'error');
+      });
+      if (mapsDirty.client) savedClients = getSavedClients();
+      saveSyncMeta();
+      if (applied && !opts.silent) scheduleUIRefresh();
+      if (pendingCount()) scheduleFlush(400);
+      return applied;
+    }
+
+    function scheduleUIRefresh() {
+      clearTimeout(uiRefreshTimer);
+      uiRefreshTimer = setTimeout(runUIRefresh, 300);
+    }
+    function runUIRefresh() {
+      const touchedDocs = pendingUI.docIds.slice();
+      const settingsChanged = pendingUI.settings;
+      pendingUI.docIds = []; pendingUI.settings = false; pendingUI.types = false;
+      if (!window.__aldasAppInitialized) return;
+      savedClients = getSavedClients();
+      const openId = currentEditorDocId;
+      if (openId && currentPanel === 'editor') {
+        if (touchedDocs.indexOf(openId) !== -1) refreshOpenEditorFromRemote();
+        else if (settingsChanged) { saveCurrentRowValues(); captureClientFromDOM(); rebuildInvoice(); updateEmitterFields(); }
       }
+      refreshUIFromLocalData();
+    }
+
+    // Le document ouvert a été modifié sur un autre appareil : on recharge l'éditeur
+    function refreshOpenEditorFromRemote() {
+      const id = currentEditorDocId;
+      if (!id) return;
+      if (editorDirty || syncPending[recordKey('doc', id)]) return; // saisie en cours : la version locale sera envoyée
+      const docs = getAllDocs();
+      if (!docs[id]) { toast(t('sync_doc_removed'), 'warning'); switchPanel('dashboard'); return; }
+      const pane = document.querySelector('.preview-pane');
+      const top = pane ? pane.scrollTop : 0;
+      openInEditor(id);
+      if (pane) { pane.scrollTop = top; requestAnimationFrame(function() { pane.scrollTop = top; }); }
+      toast(t('sync_doc_updated'), 'success');
+    }
+
+    // ---------- Envoi des modifications locales ----------
+    function scheduleFlush(delay) {
+      if (!syncEnabled) return;
+      clearTimeout(flushTimer);
+      flushTimer = setTimeout(function() { flushPending(); }, delay === undefined ? 800 : delay);
+    }
+
+    async function flushPending() {
+      if (!syncEnabled || !currentWorkspace || !supabaseClient) return false;
+      if (flushInFlight) { flushAgain = true; return false; }
+      consumeDirtyKeys();
+      const keys = Object.keys(syncPending);
+      if (!keys.length) { setSyncIcon(navigator.onLine ? 'ok' : 'offline'); return true; }
+      if (!navigator.onLine) { setSyncIcon('offline'); return false; }
+      flushInFlight = true;
+      setSyncIcon('syncing');
+      let ok = true;
+      const touchedStorage = new Set();
+      try {
+        const maps = { doc: readMap(STORAGE_KEY), client: readMap(CLIENTS_KEY) };
+        const items = [];
+        keys.forEach(function(k) {
+          const p = syncPending[k];
+          if (!p) return;
+          let data;
+          if (p.c === 'doc' || p.c === 'client') { data = maps[p.c][p.id]; touchedStorage.add(COLLECTION_STORAGE[p.c]); }
+          else { const raw = nget(p.id); data = raw === null ? undefined : { v: raw }; touchedStorage.add(p.id); }
+          const deleted = (data === undefined || data === null);
+          items.push({
+            row: { workspace_id: currentWorkspace.id, collection: p.c, record_id: p.id, data: deleted ? null : data, deleted: deleted },
+            k: k, v: p.v, fp: deleted ? DELETED_MARK : fingerprint(data),
+            size: deleted ? 50 : stableStringify(data).length
+          });
+        });
+        // Envoi par paquets (les images du logo / de l'arrière-plan peuvent être lourdes)
+        const batches = [];
+        let cur = [], curSize = 0;
+        items.forEach(function(it) {
+          if (cur.length && (cur.length >= 40 || curSize + it.size > 2500000)) { batches.push(cur); cur = []; curSize = 0; }
+          cur.push(it); curSize += it.size;
+        });
+        if (cur.length) batches.push(cur);
+        for (let i = 0; i < batches.length; i++) {
+          const b = batches[i];
+          const res = await supabaseClient.from(SYNC_TABLE)
+            .upsert(b.map(function(it) { return it.row; }), { onConflict: 'workspace_id,collection,record_id' });
+          if (res.error) throw res.error;
+          b.forEach(function(it) {
+            syncShadow[it.k] = it.fp;
+            if (syncPending[it.k] && syncPending[it.k].v === it.v) delete syncPending[it.k];
+          });
+          saveSyncMeta();
+        }
+        lastSyncAt = new Date();
+        syncErrorShown = false;
+        setSyncIcon('ok');
+      } catch (e) {
+        ok = false;
+        console.warn('Erreur d\'envoi vers le cloud :', e);
+        setSyncIcon(navigator.onLine ? 'error' : 'offline');
+        if (!syncErrorShown && navigator.onLine) { syncErrorShown = true; toast(t('toast_sync_error'), 'error'); }
+        scheduleFlush(15000);
+      } finally {
+        flushInFlight = false;
+        // Si l'utilisateur a modifié quelque chose pendant l'envoi, on le reprend
+        if (touchedStorage.size) scanLocalChanges(touchedStorage);
+        saveSyncMeta(true);
+        updateSyncIndicatorTitle();
+        if (ok && (flushAgain || pendingCount())) { flushAgain = false; scheduleFlush(300); }
+      }
+      return ok;
+    }
+
+    // ---------- Récupération depuis le serveur ----------
+    let pullInFlight = null;
+    function pullRemote(full) {
+      if (!syncEnabled || !currentWorkspace || !supabaseClient || !navigator.onLine) return Promise.resolve(false);
+      if (pullInFlight) return pullInFlight;
+      pullInFlight = (async function() {
+        try {
+          const PAGE = 500;
+          const all = [];
+          const since = (!full && syncCursor) ? new Date(new Date(syncCursor).getTime() - 20000).toISOString() : null;
+          for (let from = 0; ; from += PAGE) {
+            let q = supabaseClient.from(SYNC_TABLE)
+              .select('collection,record_id,data,deleted,updated_at')
+              .eq('workspace_id', currentWorkspace.id);
+            if (since) q = q.gt('updated_at', since);
+            const res = await q.order('updated_at', { ascending: true }).order('collection').order('record_id').range(from, from + PAGE - 1);
+            if (res.error) throw res.error;
+            const rows = res.data || [];
+            for (let i = 0; i < rows.length; i++) all.push(rows[i]);
+            if (rows.length < PAGE) break;
+          }
+          if (full) {
+            // Enregistrements que le serveur n'a plus : on les renverra (aucune perte de données)
+            const onServer = {};
+            all.forEach(function(r) { onServer[recordKey(r.collection, r.record_id)] = true; });
+            Object.keys(syncShadow).forEach(function(k) { if (!onServer[k]) delete syncShadow[k]; });
+          }
+          applyRemoteRecords(all);
+          if (full) scanLocalChanges();
+          lastSyncAt = new Date();
+          if (!pendingCount()) setSyncIcon('ok');
+          return true;
+        } catch (e) {
+          console.warn('Erreur de récupération depuis le cloud :', e);
+          setSyncIcon(navigator.onLine ? 'error' : 'offline');
+          return false;
+        } finally {
+          pullInFlight = null;
+        }
+      })();
+      return pullInFlight;
+    }
+
+    // ---------- Temps réel + présence ----------
+    function getDeviceId() {
+      let id = nget(SYNC_META.device);
+      if (!id) { id = 'dev_' + Math.random().toString(36).slice(2, 10); nset(SYNC_META.device, id); }
+      return id;
+    }
+
+    function startRealtime() {
+      stopRealtime();
+      if (!supabaseClient || !currentWorkspace || !currentUser) return;
+      const ws = currentWorkspace.id;
+      try {
+        realtimeChannel = supabaseClient.channel('gestfac-data-' + ws)
+          .on('postgres_changes', { event: '*', schema: 'public', table: SYNC_TABLE, filter: 'workspace_id=eq.' + ws }, function(payload) {
+            onRealtimeChange(payload);
+          })
+          .subscribe(function(status) {
+            if (status === 'SUBSCRIBED') pullRemote(false);
+          });
+        presenceChannel = supabaseClient.channel('gestfac-presence-' + ws, { config: { presence: { key: currentUser.id + ':' + getDeviceId() } } });
+        presenceChannel
+          .on('presence', { event: 'sync' }, function() {
+            const state = presenceChannel.presenceState();
+            const users = {};
+            Object.keys(state).forEach(function(key) {
+              (state[key] || []).forEach(function(p) { if (p && p.user_id) users[p.user_id] = p.email || ''; });
+            });
+            onlineUsers = users;
+            updateSyncIndicatorTitle();
+            renderTeamSection();
+          })
+          .subscribe(function(status) {
+            if (status === 'SUBSCRIBED') {
+              presenceChannel.track({ user_id: currentUser.id, email: currentUser.email || '', since: nowISO() });
+            }
+          });
+      } catch (e) { console.warn('Temps réel indisponible :', e); }
+    }
+    function stopRealtime() {
+      try { if (realtimeChannel) supabaseClient.removeChannel(realtimeChannel); } catch (e) {}
+      try { if (presenceChannel) supabaseClient.removeChannel(presenceChannel); } catch (e) {}
+      realtimeChannel = null; presenceChannel = null; onlineUsers = {};
+    }
+
+    async function onRealtimeChange(payload) {
+      const r = payload && payload.new;
+      if (!r || !r.record_id || (currentWorkspace && r.workspace_id && r.workspace_id !== currentWorkspace.id)) return;
+      let rec = r;
+      if (!r.deleted && (r.data === undefined)) {
+        // Charge trop lourde pour le temps réel (ex. image) : on relit l'enregistrement
+        try {
+          const res = await supabaseClient.from(SYNC_TABLE).select('collection,record_id,data,deleted,updated_at')
+            .eq('workspace_id', currentWorkspace.id).eq('collection', r.collection).eq('record_id', r.record_id).maybeSingle();
+          if (res.error || !res.data) return;
+          rec = res.data;
+        } catch (e) { return; }
+      }
+      applyRemoteRecords([rec]);
+    }
+
+    function startPeriodicSync() {
+      stopPeriodicSync();
+      periodicSyncInterval = setInterval(function() {
+        if (!syncEnabled || !navigator.onLine) return;
+        pullRemote(false);
+        if (pendingCount()) flushPending();
+      }, 60000);
+    }
+    function stopPeriodicSync() {
+      if (periodicSyncInterval) clearInterval(periodicSyncInterval);
+      periodicSyncInterval = null;
+    }
+    function stopSync() {
+      syncEnabled = false;
+      clearTimeout(flushTimer); clearTimeout(scanTimer);
+      stopPeriodicSync();
+      stopRealtime();
+    }
+
+    window.addEventListener('online', function() {
+      if (!syncEnabled) { if (!loggingOut && nget(SYNC_META.wsInfo) && supabaseClient && window.__aldasAppInitialized) retryOnlineLogin(); return; }
+      setSyncIcon('syncing');
+      flushPending().then(function() { return pullRemote(false); });
+      if (!realtimeChannel) startRealtime();
+    });
+    window.addEventListener('offline', function() { setSyncIcon('offline'); });
+    document.addEventListener('visibilitychange', function() {
+      if (document.hidden) {
+        if (currentEditorDocId) { clearTimeout(autosaveTimer); saveEditorData(); editorDirty = false; }
+        if (syncEnabled) { consumeDirtyKeys(); saveSyncMeta(true); flushPending(); }
+      } else if (syncEnabled && navigator.onLine) {
+        pullRemote(false);
+        flushPending();
+      }
+    });
+    window.addEventListener('pagehide', function() {
+      if (currentEditorDocId) { clearTimeout(autosaveTimer); saveEditorData(); }
+      consumeDirtyKeys();
+      saveSyncMeta(true);
+    });
+
+    // ---------- Indicateur de synchronisation ----------
+    function setSyncIcon(state) {
+      syncStateName = state;
+      const el = document.getElementById('sync-indicator');
+      if (el) el.setAttribute('data-state', state);
+      updateSyncIndicatorTitle();
+    }
+    function updateSyncIndicatorTitle() {
+      const titles = {
+        ok: t('sync_state_ok'), syncing: t('sync_state_syncing'),
+        offline: t('sync_state_offline'), error: t('sync_state_error')
+      };
+      const online = Object.keys(onlineUsers).length;
+      const pend = pendingCount();
+      let title = titles[syncStateName] || '';
+      if (pend) title += ' — ' + t('sync_pending').replace('{n}', pend);
+      if (online > 1) title += ' — ' + t('sync_online').replace('{n}', online);
+      const el = document.getElementById('sync-indicator');
+      if (el) {
+        el.title = title;
+        const badge = el.querySelector('.sync-online-count');
+        if (badge) { badge.textContent = online > 1 ? String(online) : ''; badge.style.display = online > 1 ? '' : 'none'; }
+      }
+      const st = document.getElementById('team-sync-status');
+      if (st) {
+        let txt = title;
+        if (lastSyncAt) txt += ' · ' + t('sync_last').replace('{time}', lastSyncAt.toLocaleTimeString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { hour: '2-digit', minute: '2-digit' }));
+        st.textContent = txt;
+      }
+    }
+    async function manualSync() {
+      if (!syncEnabled) { toast(t('sync_state_offline'), 'warning'); return; }
+      if (currentEditorDocId) { clearTimeout(autosaveTimer); saveEditorData(); editorDirty = false; }
+      const a = await flushPending();
+      const b = await pullRemote(false);
+      if (a !== false && b) toast(t('toast_sync_ok'), 'success');
+      refreshMembers();
+    }
+
+    // ---------- Données locales ----------
+    function hasLocalUserData() {
+      return Object.keys(readMap(STORAGE_KEY)).length > 0 || Object.keys(readMap(CLIENTS_KEY)).length > 0;
+    }
+    function wipeLocalUserData() {
+      clearTimeout(flushTimer); clearTimeout(scanTimer);
+      [STORAGE_KEY, CLIENTS_KEY, CGV_LAST_SAVED_LANG, LEGACY_UPDATED_AT_KEY, SYNC_META.shadow, SYNC_META.pending, SYNC_META.cursor]
+        .concat(SHARED_SETTING_KEYS).forEach(nremove);
+      syncShadow = {}; syncPending = {}; syncCursor = null;
+      dirtyStorageKeys.clear();
+      savedClients = {};
+    }
+
+    // Reprise des données de l'ancienne version (table user_data, une seule ligne par compte)
+    async function importLegacyCloudData(manual) {
+      if (!supabaseClient || !currentUser) return false;
+      let blob = null;
+      try {
+        const ids = [currentUser.id];
+        if (LEGACY_SHARED_USER_ID !== currentUser.id) ids.push(LEGACY_SHARED_USER_ID);
+        for (let i = 0; i < ids.length && !blob; i++) {
+          const res = await supabaseClient.from('user_data').select('data').eq('user_id', ids[i]).maybeSingle();
+          if (!res.error && res.data && res.data.data) blob = res.data.data;
+        }
+      } catch (e) { console.warn('Ancienne sauvegarde cloud illisible :', e); }
+      if (!blob) { if (manual) toast(t('legacy_none'), 'warning'); return false; }
+      let added = 0;
+      const mergeMap = function(storageKey) {
+        if (!blob[storageKey]) return;
+        let incoming = {};
+        try { incoming = JSON.parse(blob[storageKey]) || {}; } catch (e) { return; }
+        const local = readMap(storageKey);
+        Object.keys(incoming).forEach(function(id) { if (local[id] === undefined) { local[id] = incoming[id]; added++; } });
+        localStorage.setItem(storageKey, JSON.stringify(local));
+      };
+      mergeMap(STORAGE_KEY);
+      mergeMap(CLIENTS_KEY);
+      SHARED_SETTING_KEYS.forEach(function(k) {
+        if (k === SEQUENCE_KEY) {
+          if (blob[k]) localStorage.setItem(k, mergeSequences(nget(k), blob[k]));
+        } else if (blob[k] !== null && blob[k] !== undefined && (nget(k) === null || nget(k) === '')) {
+          localStorage.setItem(k, blob[k]);
+        }
+      });
+      consumeDirtyKeys();
+      scheduleFlush(200);
+      if (window.__aldasAppInitialized) refreshUIFromLocalData();
+      if (manual) toast(t('legacy_imported').replace('{n}', added), 'success');
+      return true;
     }
 
     const SETTINGS_FIELD_IDS = ['cgv-editor', 'footer-editor', 'emitter-societe', 'emitter-nom', 'emitter-adresse',
@@ -4204,51 +4806,37 @@
           const el = document.getElementById(id);
           if (el) { el.value = pendingEdits[id]; el.dataset.dirty = '1'; }
         });
+        if (typeof window.refreshTypesFromLocal === 'function') window.refreshTypesFromLocal();
+        if (typeof openClientSelectIsOpen === 'function' && openClientSelectIsOpen()) renderClientSelectList();
         try { initCharts(); } catch (e) {}
         updateDashboard();
+        renderTeamSection();
       } catch (e) { console.warn('Erreur de rafraîchissement après synchronisation :', e); }
     }
-
-    function startPeriodicSync() {
-      stopPeriodicSync();
-      periodicSyncInterval = setInterval(function() {
-        if (currentUser && navigator.onLine) syncFromCloud(false);
-      }, 30000);
-    }
-    function stopPeriodicSync() {
-      if (periodicSyncInterval) clearInterval(periodicSyncInterval);
-      periodicSyncInterval = null;
+    function openClientSelectIsOpen() {
+      const m = document.getElementById('modal-client-select');
+      return !!(m && m.classList.contains('open'));
     }
 
-    window.addEventListener('online', function() {
-      if (currentUser) { setSyncIcon('syncing'); syncToCloud(); }
-    });
-    window.addEventListener('offline', function() { setSyncIcon('offline'); });
-
-    const nativeLocalStorageSetItem = Storage.prototype.setItem;
-    const nativeLocalStorageRemoveItem = Storage.prototype.removeItem;
-    function installCloudSyncHooks() {
-      Storage.prototype.setItem = function(key, value) {
-        nativeLocalStorageSetItem.call(this, key, value);
-        if (this === window.localStorage && CLOUD_DATA_KEYS.indexOf(key) !== -1) {
-          nativeLocalStorageSetItem.call(this, CLOUD_UPDATED_AT_KEY, nowISO());
-          scheduleCloudPush();
-        }
-      };
-      Storage.prototype.removeItem = function(key) {
-        nativeLocalStorageRemoveItem.call(this, key);
-        if (this === window.localStorage && CLOUD_DATA_KEYS.indexOf(key) !== -1) {
-          nativeLocalStorageSetItem.call(this, CLOUD_UPDATED_AT_KEY, nowISO());
-          scheduleCloudPush();
-        }
-      };
+    // ---------- Écran de connexion / espace d'équipe ----------
+    function showAuthCard(which) {
+      const screen = document.getElementById('auth-screen');
+      if (screen) screen.style.display = 'flex';
+      document.body.classList.remove('app-ready');
+      ['loading', 'login', 'workspace'].forEach(function(n) {
+        const c = document.getElementById('auth-card-' + n);
+        if (c) c.style.display = (n === which) ? '' : 'none';
+      });
+      if (which === 'workspace') {
+        const who = document.getElementById('ws-current-user');
+        if (who) who.textContent = currentUser && currentUser.email ? currentUser.email : '';
+      }
     }
-    installCloudSyncHooks();
-
-    function showAuthScreen() {
-      document.getElementById('auth-screen').style.display = 'flex';
-      document.querySelector('.topbar').style.display = 'none';
-      document.querySelector('.main-content').style.display = 'none';
+    function showAuthScreen() { showAuthCard('login'); }
+    function hideAuthScreen() {
+      const screen = document.getElementById('auth-screen');
+      if (screen) screen.style.display = 'none';
+      document.body.classList.add('app-ready');
     }
 
     function toggleAuthPasswordVisibility() {
@@ -4280,27 +4868,33 @@
     }
 
     function setAuthLoading(loading) {
-      const btn = document.getElementById('auth-submit-btn');
-      if (btn) btn.disabled = loading;
+      ['auth-submit-btn', 'ws-join-btn', 'ws-create-btn'].forEach(function(id) {
+        const b = document.getElementById(id);
+        if (b) b.disabled = loading;
+      });
     }
 
     function translateAuthError(e) {
       const msg = (e && e.message) ? e.message.toLowerCase() : '';
       if (msg.indexOf('invalid login credentials') !== -1) return 'E-mail ou mot de passe incorrect.';
+      if (msg.indexOf('email not confirmed') !== -1) return 'Adresse e-mail pas encore confirmée : ouvrez le lien reçu par e-mail.';
       if (msg.indexOf('already registered') !== -1 || msg.indexOf('already exists') !== -1) return 'Un compte existe déjà avec cet e-mail.';
       if (msg.indexOf('password') !== -1 && msg.indexOf('least') !== -1) return 'Le mot de passe doit contenir au moins 6 caractères.';
       if (msg.indexOf('failed to fetch') !== -1 || msg.indexOf('network') !== -1) return 'Connexion impossible : vérifiez votre connexion internet.';
+      if (msg.indexOf('invitation') !== -1 || msg.indexOf('invalide') !== -1) return t('ws_code_invalid');
       return (e && e.message) || 'Une erreur est survenue.';
+    }
+    function isMissingTableError(e) {
+      const code = e && e.code ? String(e.code) : '';
+      const msg = e && e.message ? String(e.message) : '';
+      return code === '42P01' || code === 'PGRST205' || code === 'PGRST202' || /does not exist|could not find the (table|function)/i.test(msg);
     }
 
     async function handleAuthFormSubmit() {
-      if (!supabaseClient) {
-        document.getElementById('auth-error').textContent = 'Supabase n\'est pas configuré (voir le commentaire en haut du fichier).';
-        return;
-      }
+      const errorEl = document.getElementById('auth-error');
+      if (!supabaseClient) { errorEl.textContent = t('sync_lib_missing'); return; }
       const email = document.getElementById('auth-email').value.trim();
       const password = document.getElementById('auth-password').value;
-      const errorEl = document.getElementById('auth-error');
       errorEl.style.color = '';
       errorEl.textContent = '';
       if (!email || !password) { errorEl.textContent = t('auth_missing_fields'); return; }
@@ -4312,7 +4906,6 @@
           if (data && !data.session) {
             errorEl.style.color = 'var(--secondary-dark)';
             errorEl.textContent = t('auth_signup_success');
-            setAuthLoading(false);
             return;
           }
           await onAuthenticated(data.session.user, true);
@@ -4328,44 +4921,250 @@
       }
     }
 
+    async function fetchMyWorkspace() {
+      const res = await supabaseClient.from('gestfac_members')
+        .select('role, workspace:gestfac_workspaces(id,name,invite_code)')
+        .eq('user_id', currentUser.id);
+      if (res.error) throw res.error;
+      const list = (res.data || []).filter(function(m) { return m.workspace; }).map(function(m) {
+        return { id: m.workspace.id, name: m.workspace.name, invite_code: m.workspace.invite_code, role: m.role };
+      });
+      if (!list.length) return null;
+      const cached = nget(SYNC_META.ws);
+      return list.find(function(w) { return w.id === cached; }) || list[0];
+    }
+    function readCachedWorkspace(userId) {
+      try {
+        const info = JSON.parse(nget(SYNC_META.wsInfo) || 'null');
+        if (info && info.ws && (!userId || info.userId === userId)) return info;
+      } catch (e) {}
+      return null;
+    }
+
     async function onAuthenticated(user, isFreshLogin) {
-      let cacheOwner = null;
-      try { cacheOwner = localStorage.getItem(CLOUD_OWNER_KEY); } catch (e) {}
-      if (cacheOwner !== user.id) {
-        wipeLocalUserData();
-        try { nativeLocalStorageSetItem.call(localStorage, CLOUD_OWNER_KEY, user.id); } catch (e) {}
-      }
       currentUser = user;
-      document.getElementById('auth-screen').style.display = 'none';
-      document.querySelector('.topbar').style.display = '';
-      document.querySelector('.main-content').style.display = '';
-      setSyncIcon('syncing');
-      await syncFromCloud(isFreshLogin);
+      const legacyOwner = nget(LEGACY_OWNER_KEY);
+      const cachedUser = readCachedWorkspace(null);
+      // Les données en cache appartiennent à un autre compte : on ne les mélange pas
+      if ((legacyOwner && legacyOwner !== user.id) || (cachedUser && cachedUser.userId !== user.id)) {
+        wipeLocalUserData();
+        nremove(SYNC_META.ws); nremove(SYNC_META.wsInfo);
+      }
+      nset(LEGACY_OWNER_KEY, user.id);
+      nset(SYNC_META.user, JSON.stringify({ id: user.id, email: user.email || '' }));
+      showAuthCard('loading');
+      let ws = null;
+      try {
+        ws = await fetchMyWorkspace();
+      } catch (e) {
+        if (isMissingTableError(e)) { showWorkspaceCard(t('ws_db_missing')); return; }
+        const cached = readCachedWorkspace(user.id);
+        if (cached) { await enterWorkspace(cached.ws, { offline: true }); return; }
+        showAuthCard('login');
+        document.getElementById('auth-error').textContent = translateAuthError(e);
+        return;
+      }
+      if (!ws) { showWorkspaceCard(''); return; }
+      await enterWorkspace(ws, {});
+    }
+
+    function showWorkspaceCard(errMsg) {
+      showAuthCard('workspace');
+      const err = document.getElementById('ws-error');
+      if (err) { err.style.color = ''; err.textContent = errMsg || ''; }
+      const nameInput = document.getElementById('ws-name');
+      if (nameInput && !nameInput.value) {
+        let emit = {}; try { emit = getEmitterInfo() || {}; } catch (e) {}
+        nameInput.value = emit.societe || 'Áldás';
+      }
+    }
+
+    function rpcRow(data) { return Array.isArray(data) ? data[0] : data; }
+
+    async function createWorkspaceFromForm() {
+      const err = document.getElementById('ws-error');
+      err.textContent = '';
+      const name = (document.getElementById('ws-name').value || '').trim();
+      setAuthLoading(true);
+      try {
+        const res = await supabaseClient.rpc('gestfac_create_workspace', { ws_name: name });
+        if (res.error) throw res.error;
+        const w = rpcRow(res.data);
+        if (!w || !w.id) throw new Error('Création impossible');
+        await enterWorkspace({ id: w.id, name: w.name, invite_code: w.invite_code, role: 'owner' }, { isNew: true });
+      } catch (e) {
+        err.textContent = isMissingTableError(e) ? t('ws_db_missing') : translateAuthError(e);
+      } finally { setAuthLoading(false); }
+    }
+
+    async function joinWorkspaceFromForm() {
+      const err = document.getElementById('ws-error');
+      err.textContent = '';
+      const code = (document.getElementById('ws-code').value || '').trim();
+      if (!code) { err.textContent = t('ws_code_required'); return; }
+      setAuthLoading(true);
+      try {
+        const res = await supabaseClient.rpc('gestfac_join_workspace', { code: code });
+        if (res.error) throw res.error;
+        const w = rpcRow(res.data);
+        if (!w || !w.id) throw new Error('Code d\'invitation invalide');
+        await enterWorkspace({ id: w.id, name: w.name, invite_code: w.invite_code, role: 'member' }, { joined: true });
+      } catch (e) {
+        err.textContent = isMissingTableError(e) ? t('ws_db_missing') : translateAuthError(e);
+      } finally { setAuthLoading(false); }
+    }
+
+    async function enterWorkspace(ws, opts) {
+      opts = opts || {};
+      const cachedWs = nget(SYNC_META.ws);
+      if (cachedWs && cachedWs !== ws.id) wipeLocalUserData(); // données d'un autre espace
+      currentWorkspace = ws;
+      nset(SYNC_META.ws, ws.id);
+      nset(SYNC_META.wsInfo, JSON.stringify({ userId: currentUser.id, ws: ws }));
+      loadSyncMeta();
+      syncEnabled = true;
+      const online = !opts.offline && navigator.onLine;
+      if (online) {
+        const firstLoad = !hasLocalUserData() || !cachedWs;
+        if (firstLoad) {
+          // Nouvel appareil : on attend les données de l'équipe avant d'afficher (max 15 s)
+          await Promise.race([pullRemote(true), new Promise(function(r) { setTimeout(r, 15000); })]);
+          startAppUI();
+        } else {
+          startAppUI();
+          await pullRemote(true);
+        }
+        if (opts.isNew && !hasLocalUserData()) await importLegacyCloudData(false);
+        consumeDirtyKeys();
+        scanLocalChanges();
+        flushPending();
+        startRealtime();
+        refreshMembers();
+        if (opts.isNew) toast(t('ws_created_toast'), 'success');
+        else if (opts.joined) toast(t('ws_joined_toast').replace('{name}', ws.name || ''), 'success');
+      } else {
+        startAppUI();
+        scanLocalChanges();
+        setSyncIcon('offline');
+        toast(t('toast_offline'), 'warning');
+      }
+      startPeriodicSync();
+    }
+
+    function startAppUI() {
+      hideAuthScreen();
       if (!window.__aldasAppInitialized) {
         initApp();
         window.__aldasAppInitialized = true;
       } else {
         refreshUIFromLocalData();
       }
-      startPeriodicSync();
+      renderTeamSection();
+      updateSyncIndicatorTitle();
+    }
+
+    let retryingLogin = false;
+    async function retryOnlineLogin() {
+      if (retryingLogin || !supabaseClient) return;
+      retryingLogin = true;
+      try {
+        const { data } = await supabaseClient.auth.getSession();
+        if (data && data.session && data.session.user) await onAuthenticated(data.session.user, false);
+        else showAuthCard('login');
+      } catch (e) {} finally { retryingLogin = false; }
     }
 
     async function logoutFromCloud() {
-      if (!supabaseClient) return;
       if (!confirm(t('confirm_logout'))) return;
-      clearTimeout(cloudPushTimeout);
-      let saved = false;
-      try { saved = await syncToCloud(); } catch (e) { saved = false; }
-      if (!saved) {
-        const proceed = confirm('Vos dernières données n\'ont pas pu être enregistrées dans le cloud (connexion ou serveur). Se déconnecter maintenant les effacerait définitivement de cet appareil.\n\nVoulez-vous quand même vous déconnecter ?');
-        if (!proceed) return;
+      if (currentEditorDocId) { clearTimeout(autosaveTimer); saveEditorData(); editorDirty = false; }
+      let saved = true;
+      if (syncEnabled) {
+        consumeDirtyKeys();
+        scanLocalChanges();
+        if (pendingCount()) saved = await flushPending();
+        if (saved && pendingCount()) saved = await flushPending();
       }
-      try { await supabaseClient.auth.signOut(); } catch (e) {}
+      if (!saved || pendingCount()) {
+        if (!confirm(t('logout_unsaved_confirm'))) return;
+      }
+      loggingOut = true;
+      stopSync();
+      try { if (supabaseClient) await supabaseClient.auth.signOut({ scope: 'local' }); } catch (e) {}
       currentUser = null;
-      stopPeriodicSync();
+      currentWorkspace = null;
       wipeLocalUserData();
-      try { nativeLocalStorageRemoveItem.call(localStorage, CLOUD_OWNER_KEY); } catch (e) {}
+      [SYNC_META.ws, SYNC_META.wsInfo, SYNC_META.user, LEGACY_OWNER_KEY].forEach(nremove);
       window.location.reload();
+    }
+
+    // ---------- Section "Équipe" des paramètres ----------
+    async function refreshMembers() {
+      if (!supabaseClient || !currentWorkspace || !navigator.onLine) return;
+      try {
+        const res = await supabaseClient.from('gestfac_members').select('user_id,email,role,joined_at')
+          .eq('workspace_id', currentWorkspace.id).order('joined_at', { ascending: true });
+        if (!res.error) { teamMembers = res.data || []; renderTeamSection(); }
+      } catch (e) {}
+    }
+
+    function renderTeamSection() {
+      const sec = document.getElementById('team-section');
+      if (!sec) return;
+      const set = function(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; };
+      set('team-ws-name', currentWorkspace ? (currentWorkspace.name || '-') : '-');
+      set('team-invite-code', currentWorkspace ? (currentWorkspace.invite_code || '-') : '-');
+      set('team-user-email', currentUser ? (currentUser.email || '-') : '-');
+      const isOwner = !!(currentWorkspace && currentWorkspace.role === 'owner');
+      const regen = document.getElementById('team-regen-code-btn');
+      if (regen) regen.style.display = isOwner ? '' : 'none';
+      const list = document.getElementById('team-members');
+      if (list) {
+        if (!teamMembers.length) {
+          list.innerHTML = '<div class="team-empty">' + esc(currentWorkspace ? t('team_loading') : t('sync_state_offline')) + '</div>';
+        } else {
+          list.innerHTML = teamMembers.map(function(m) {
+            const online = !!onlineUsers[m.user_id];
+            const me = currentUser && m.user_id === currentUser.id;
+            const name = m.email || m.user_id.slice(0, 8);
+            const removeBtn = (isOwner && !me)
+              ? '<button type="button" class="team-remove-btn" title="' + esc(t('btn_delete')) + '" onclick="removeTeamMember(\'' + esc(m.user_id) + '\', \'' + esc(name).replace(/&#39;/g, '') + '\');"><i class="fas fa-user-minus"></i></button>'
+              : '';
+            return '<div class="team-member"><span class="team-dot' + (online ? ' online' : '') + '" title="' + esc(online ? t('team_online') : t('team_offline')) + '"></span>'
+              + '<span class="team-member-name">' + esc(name) + (me ? ' <em>(' + esc(t('team_you')) + ')</em>' : '') + '</span>'
+              + '<span class="team-role">' + esc(m.role === 'owner' ? t('team_owner') : t('team_member')) + '</span>' + removeBtn + '</div>';
+          }).join('');
+        }
+      }
+      updateSyncIndicatorTitle();
+    }
+
+    function copyInviteCode() {
+      const code = currentWorkspace && currentWorkspace.invite_code;
+      if (!code) return;
+      const done = function() { toast(t('team_code_copied'), 'success'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function() { prompt(t('team_invite_code'), code); });
+      else prompt(t('team_invite_code'), code);
+    }
+
+    async function regenerateInviteCode() {
+      if (!currentWorkspace || !confirm(t('team_regen_confirm'))) return;
+      try {
+        const res = await supabaseClient.rpc('gestfac_new_invite_code', { ws: currentWorkspace.id });
+        if (res.error) throw res.error;
+        currentWorkspace.invite_code = rpcRow(res.data) || currentWorkspace.invite_code;
+        nset(SYNC_META.wsInfo, JSON.stringify({ userId: currentUser.id, ws: currentWorkspace }));
+        renderTeamSection();
+        toast(t('team_code_changed'), 'success');
+      } catch (e) { toast(translateAuthError(e), 'error'); }
+    }
+
+    async function removeTeamMember(userId, label) {
+      if (!currentWorkspace || !confirm(t('team_remove_confirm').replace('{name}', label || ''))) return;
+      try {
+        const res = await supabaseClient.rpc('gestfac_remove_member', { ws: currentWorkspace.id, member: userId });
+        if (res.error) throw res.error;
+        refreshMembers();
+      } catch (e) { toast(translateAuthError(e), 'error'); }
     }
 
     function getConditionsAndRIB() {
@@ -4437,16 +5236,50 @@
       loadConditionsAndRIB();
     }
 
-    // Démarrage direct de l'application (plus de page de connexion)
-    document.addEventListener('DOMContentLoaded', function() {
+    // Démarrage : connexion obligatoire, puis chargement de l'espace d'équipe
+    async function bootApp() {
       currentLang = localStorage.getItem(LANG_KEY) || 'fr';
       document.documentElement.lang = currentLang;
       translatePage();
-      if (!window.__aldasAppInitialized) {
-        initApp();
-        window.__aldasAppInitialized = true;
+      applyTheme();
+      if (!supabaseClient) {
+        // Bibliothèque Supabase non chargée (hors ligne) : on travaille sur les données de l'appareil
+        startAppUI();
+        setSyncIcon('offline');
+        toast(t('sync_lib_missing'), 'warning');
+        return;
       }
-    });
+      showAuthCard('loading');
+      supabaseClient.auth.onAuthStateChange(function(event) {
+        if (event === 'SIGNED_OUT' && currentUser && !loggingOut) {
+          // Session expirée ou fermée depuis un autre onglet
+          stopSync();
+          currentUser = null;
+          currentWorkspace = null;
+          setTimeout(function() { showAuthCard('login'); }, 0);
+        }
+      });
+      let session = null;
+      try {
+        const res = await supabaseClient.auth.getSession();
+        session = res && res.data ? res.data.session : null;
+      } catch (e) { session = null; }
+      if (session && session.user) { await onAuthenticated(session.user, false); return; }
+      // Hors ligne sans session valide : on ouvre quand même les données déjà présentes sur l'appareil
+      const cachedUser = (function() { try { return JSON.parse(nget(SYNC_META.user) || 'null'); } catch (e) { return null; } })();
+      const cachedWs = cachedUser ? readCachedWorkspace(cachedUser.id) : null;
+      if (!navigator.onLine && cachedUser && cachedWs) {
+        currentUser = cachedUser;
+        currentWorkspace = cachedWs.ws;
+        loadSyncMeta();
+        startAppUI();
+        setSyncIcon('offline');
+        toast(t('toast_offline'), 'warning');
+        return;
+      }
+      showAuthCard('login');
+    }
+    document.addEventListener('DOMContentLoaded', bootApp);
 
     function applyTheme() {
       const dark = (localStorage.getItem(THEME_KEY) || 'light') === 'dark';
@@ -4792,7 +5625,8 @@
     }
 
     function switchDashboardTab(tab) {
-      if (typeof openStackKey !== 'undefined' && openStackKey) closeInvoiceStack(true);
+      if (openStackKey) closeInvoiceStack(true);
+      if (openQuoteStackKey) closeQuoteStack(true);
       if (currentPanel !== 'dashboard') switchPanel('dashboard');
       currentTab = tab;
       document.querySelectorAll('[id^="tab-"]').forEach(el => el.style.display = 'none');
@@ -4818,10 +5652,12 @@
     }
 
     function switchPanel(panel) {
-      if (typeof openStackKey !== 'undefined' && openStackKey) closeInvoiceStack(true);
+      if (openStackKey) closeInvoiceStack(true);
+      if (openQuoteStackKey) closeQuoteStack(true);
       if (panel !== 'editor' && currentEditorDocId) {
         clearTimeout(autosaveTimer);
         saveEditorData();
+        editorDirty = false;
         currentEditorDocId = null;
         currentDocType = null;
         allRowsData = [];
@@ -4906,15 +5742,22 @@
       const site = document.getElementById('client-site').value.trim();
       if (!societe && !nom) { toast(t('toast_client_name_required'), 'warning'); return; }
       const editId = document.getElementById('edit-client-id').value;
+      savedClients = getSavedClients(); // version à jour (un collègue a pu ajouter des clients entre-temps)
+      let newClientId = null;
       if (editId) {
         savedClients[editId] = { societe, nom, adresse, pays, tel, mail, site };
         toast(t('client_updated'), 'success');
       } else {
-        const id = genId('client');
-        savedClients[id] = { societe, nom, adresse, pays, tel, mail, site };
+        newClientId = genId('client');
+        savedClients[newClientId] = { societe, nom, adresse, pays, tel, mail, site };
         toast(t('client_saved'), 'success');
       }
       saveClients(savedClients);
+      const newDocModal = document.getElementById('modal-new');
+      if (newClientId && newDocModal && newDocModal.classList.contains('open')) {
+        const nc = document.getElementById('new-client');
+        if (nc) { nc.value = societe || nom; nc.dataset.clientId = newClientId; }
+      }
       closeModal('modal-client');
       renderClientList();
       updateSidebarClientCount();
@@ -4922,6 +5765,7 @@
 
     function deleteClient(id) {
       if (!confirm(t('confirm_delete_client'))) return;
+      savedClients = getSavedClients();
       delete savedClients[id];
       saveClients(savedClients);
       toast(t('client_deleted'), 'warning');
@@ -5091,6 +5935,13 @@
 
     function applyPersistentBg() {
       const img = getPersistentBg();
+      const opRange = document.getElementById('bg-opacity-range');
+      const szRange = document.getElementById('bg-size-range');
+      const opVal = getPersistentBgOpacity(), szVal = getPersistentBgSize();
+      if (opRange && document.activeElement !== opRange) opRange.value = opVal;
+      if (szRange && document.activeElement !== szRange) szRange.value = szVal;
+      const opLbl = document.getElementById('opacity-value'); if (opLbl) opLbl.textContent = opVal + '%';
+      const szLbl = document.getElementById('size-value'); if (szLbl) szLbl.textContent = szVal + '%';
       const preview = document.getElementById('bg-preview-sidebar');
       const uploadText = document.getElementById('bg-upload-text');
       const removeBtn = document.getElementById('btn-remove-bg');
@@ -5922,12 +6773,33 @@
       } catch (e) { return dateString; }
     }
 
-    function nextNumber(type) {
+    // (correctif) avec plusieurs appareils, chaque appareil avait son propre compteur : deux personnes
+    // pouvaient créer la même "FAC-2026-005". Le numéro suivant tient compte de tous les documents partagés.
+    function docPrefix(type) { return type === 'quote' ? 'DEV' : type === 'invoice' ? 'FAC' : type === 'credit' ? 'AVR' : 'ACP'; }
+    function maxUsedNumber(type, docs) {
+      const re = new RegExp('^' + docPrefix(type) + '-\\d{4}-(\\d+)$');
+      let max = 0;
+      Object.values(docs || getAllDocs()).forEach(d => {
+        const m = re.exec(String((d && d.number) || '').trim());
+        if (m) max = Math.max(max, parseInt(m[1], 10) || 0);
+      });
+      return max;
+    }
+    function peekNextNumber(type) {
+      const docs = getAllDocs();
       const seq = getSequences();
-      seq[type] = (seq[type] || 0) + 1;
+      let n = Math.max(seq[type] || 0, maxUsedNumber(type, docs)) + 1;
+      const used = new Set(Object.values(docs).map(d => d && d.number));
+      const fmt = k => docPrefix(type) + '-' + new Date().getFullYear() + '-' + String(k).padStart(3, '0');
+      while (used.has(fmt(n))) n++;
+      return { n: n, number: fmt(n) };
+    }
+    function nextNumber(type) {
+      const next = peekNextNumber(type);
+      const seq = getSequences();
+      seq[type] = next.n;
       localStorage.setItem(SEQUENCE_KEY, JSON.stringify(seq));
-      const prefix = type === 'quote' ? 'DEV' : type === 'invoice' ? 'FAC' : type === 'credit' ? 'AVR' : 'ACP';
-      return prefix + '-' + new Date().getFullYear() + '-' + String(seq[type]).padStart(3, '0');
+      return next.number;
     }
 
     function createDoc(options) {
@@ -6089,8 +6961,11 @@
       closeModal('modal-convert');
       pendingConvertQuoteId = null;
       
-      const depositTTC = round2(totalTTC * 0.70);
-      toast(t('toast_converted') + ' (' + depositTTC.toFixed(2) + ' ' + symbol + ' TTC - 70%)', 'success');
+      if (targetType === 'deposit') {
+        toast(t('toast_converted') + ' (' + round2(totalTTC * 0.70).toFixed(2) + ' ' + symbol + ' TTC - 70%)', 'success');
+      } else {
+        toast(t('toast_converted') + ' (' + totalTTC.toFixed(2) + ' ' + symbol + ' TTC)', 'success');
+      }
       renderAll();
     }
 
@@ -6234,10 +7109,8 @@
 
     function updateNewModalFields() {
       const type = document.getElementById('new-type').value;
-      const seq = getSequences();
-      const prefix = type === 'quote' ? 'DEV' : type === 'invoice' ? 'FAC' : type === 'credit' ? 'AVR' : 'ACP';
       const numInput = document.getElementById('new-number');
-      if (numInput) numInput.placeholder = prefix + '-' + new Date().getFullYear() + '-' + String((seq[type] || 0) + 1).padStart(3, '0');
+      if (numInput) numInput.placeholder = peekNextNumber(type).number;
     }
 
     function createDocument() {
@@ -6493,6 +7366,9 @@
       saveCurrentRowValues();
 
       const doc = docs[currentEditorDocId];
+      // (correctif) ouvrir un document le remettait en tête de "Activité récente" et le renvoyait au cloud
+      // même sans aucune modification : on compare avant / après.
+      const beforeSnapshot = stableStringify(Object.assign({}, doc, { updatedAt: null }));
 
       doc.data = doc.data || {};
       doc.data.sidebar = {
@@ -6550,7 +7426,6 @@
         amount: remise,
         htBrut: ht
       };
-      doc.updatedAt = nowISO();
 
       if (doc.data.sidebar.f_num) doc.number = doc.data.sidebar.f_num;
       if (doc.data.client && doc.data.client.societe) doc.client = doc.data.client.societe;
@@ -6559,6 +7434,9 @@
         updateDepositInfo(doc);
       }
 
+      editorDirty = false;
+      if (stableStringify(Object.assign({}, doc, { updatedAt: null })) === beforeSnapshot) return;
+      doc.updatedAt = nowISO();
       saveDocs(docs);
     }
 
@@ -6583,6 +7461,7 @@
 
     function autoSave() {
       if (!currentEditorDocId) return;
+      editorDirty = true;
       clearTimeout(autosaveTimer);
       autosaveTimer = setTimeout(() => {
         saveEditorData();
@@ -6596,6 +7475,7 @@
     function saveAndCloseEditor() {
       clearTimeout(autosaveTimer);
       saveEditorData();
+      editorDirty = false;
       toast(t('toast_saved'), 'success');
       currentEditorDocId = null;
       currentDocType = null;
@@ -7527,6 +8407,7 @@
         mail: document.querySelector('.c_mail') ? document.querySelector('.c_mail').textContent : '',
         site: document.querySelector('.c_site') ? document.querySelector('.c_site').textContent : ''
       };
+      savedClients = getSavedClients();
       let id = null;
       Object.keys(savedClients).forEach(k => {
         if (!id && (savedClients[k].societe || '').toLowerCase() === soc.toLowerCase()) id = k;
@@ -7972,8 +8853,15 @@
     window.toggleAuthMode = toggleAuthMode;
     window.toggleAuthPasswordVisibility = toggleAuthPasswordVisibility;
     window.logoutFromCloud = logoutFromCloud;
-    window.syncToCloud = syncToCloud;
-    window.syncFromCloud = syncFromCloud;
+    window.manualSync = manualSync;
+    window.flushPending = flushPending;
+    window.createWorkspaceFromForm = createWorkspaceFromForm;
+    window.joinWorkspaceFromForm = joinWorkspaceFromForm;
+    window.copyInviteCode = copyInviteCode;
+    window.regenerateInviteCode = regenerateInviteCode;
+    window.removeTeamMember = removeTeamMember;
+    window.importLegacyCloudData = importLegacyCloudData;
+    window.setInvoiceStatusFilter = setInvoiceStatusFilter;
 
   </script>
 
@@ -8212,6 +9100,9 @@
 
     const SERVICE_TYPES_KEY = 'gestfac_service_types';
     const DEFAULT_SERVICE_TYPES = ['Événementiel', 'Conciergerie', 'Mobilité'];
+    // (correctif) showToast n'existait pas : les messages de cette section ne s'affichaient jamais
+    const showToast = function (msg, type) { if (typeof window.toast === 'function') window.toast(msg, type); else if (typeof toast === 'function') toast(msg, type); };
+    const escHtml = function (v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); };
 
     let serviceTypes = [];
 
@@ -8238,11 +9129,15 @@
       }
     }
 
+    // (correctif) une ligne sans type affichait le 1er type de la liste alors que la valeur enregistrée était vide,
+    // et un type supprimé ou ajouté sur un autre appareil disparaissait de la ligne.
     window.buildTypeSelectOptions = function (selectedValue) {
-      const val = selectedValue || serviceTypes[0] || '';
-      return serviceTypes
+      const val = selectedValue || '';
+      const list = serviceTypes.slice();
+      if (val && list.indexOf(val) === -1) list.push(val);
+      return list
         .map(t => {
-          const safeVal = t.replace(/"/g, '&quot;').replace(/</g, '&lt;');
+          const safeVal = escHtml(t);
           const sel = (t === val) ? ' selected' : '';
           return `<option value="${safeVal}"${sel}>${safeVal}</option>`;
         })
@@ -8252,10 +9147,8 @@
     function refreshAllTypeSelects() {
       document.querySelectorAll('select.type-select').forEach(select => {
         const current = select.value;
-        const stillExists = serviceTypes.includes(current);
-        select.innerHTML = window.buildTypeSelectOptions(
-          stillExists ? current : (serviceTypes[0] || '')
-        );
+        select.innerHTML = '<option value="">--</option>' + window.buildTypeSelectOptions(current);
+        select.value = current;
       });
     }
     window.refreshAllTypeSelects = refreshAllTypeSelects;
@@ -8275,7 +9168,7 @@
         const item = document.createElement('div');
         item.className = 'service-type-item';
         item.innerHTML = `
-          <span>${type.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
+          <span>${escHtml(type)}</span>
           <div class="service-type-actions">
             <button
               type="button"
@@ -8315,7 +9208,6 @@
       if (serviceTypes.some(t => t.toLowerCase() === value.toLowerCase())) {
         if (typeof showToast === 'function') showToast('Ce type existe déjà.', 'warning');
         return;
-        if (typeof syncToCloud === 'function') syncToCloud();
       }
 
       serviceTypes.push(value);
@@ -8340,7 +9232,6 @@
       renderServiceTypesList();
       refreshAllTypeSelects();
       if (typeof showToast === 'function') showToast('Type supprimé.', 'success');
-      if (typeof syncToCloud === 'function') syncToCloud();
     }
 
     window.ensureLineTypesExist = function (lines) {
