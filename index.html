@@ -2775,6 +2775,59 @@
     @media (prefers-reduced-motion: reduce) {
       #sidebar .nav-pill, #sidebar .sidebar-item, #sidebar .sidebar-item > span { transition: none !important; }
     }
+        /* ============================================================ */
+    /* TYPES DE PRESTATIONS — PARAMÈTRES                             */
+    /* ============================================================ */
+    .service-types-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .service-type-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      transition: var(--transition);
+    }
+    .service-type-item:hover { border-color: var(--secondary); }
+    .service-type-item span {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    .service-type-item .service-type-actions {
+      display: flex; gap: 6px; flex-shrink: 0;
+    }
+    .service-type-delete-btn {
+      width: 30px; height: 30px; border-radius: 50%; border: 0;
+      background: #FFF1F0; color: #C62828; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 0.72rem; transition: var(--transition);
+    }
+    .service-type-delete-btn:hover { background: #DC2626; color: #fff; }
+    .service-type-delete-btn:disabled {
+      opacity: 0.4; cursor: not-allowed;
+      background: var(--bg); color: var(--text-muted);
+    }
+    .service-type-add-row { display: flex; gap: 10px; align-items: center; }
+    .service-type-add-row input {
+      flex: 1; padding: 9px 12px;
+      border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+      font-family: 'DM Sans', sans-serif; font-size: 0.85rem;
+      color: var(--text); background: var(--panel);
+      outline: none; transition: border-color .15s;
+    }
+    .service-type-add-row input:focus { border-color: var(--secondary); }
+    @media (max-width: 600px) {
+      .service-type-add-row { flex-direction: column; align-items: stretch; }
+    }
   </style>
 </head>
 <body>
@@ -2993,6 +3046,25 @@
           <div id="tab-settings" style="display:none;">
             <div class="dashboard-header"><h1 data-translate="nav_settings">Paramètres</h1></div>
             <div class="settings-content">
+                      <div class="settings-section">
+          <div class="settings-section-title">Types de prestations</div>
+          <div class="settings-section-desc">
+            Personnalisez les options disponibles dans la colonne « Type » du tableau de l'éditeur.
+          </div>
+          <div id="service-types-list" class="service-types-list"></div>
+          <div class="service-type-add-row">
+            <input
+              type="text"
+              id="new-service-type-input"
+              placeholder="Nouveau type (ex: Formation, Conseil...)"
+              maxlength="40"
+              autocomplete="off"
+            />
+            <button type="button" class="btn btn-primary btn-sm" id="add-service-type-btn">
+              <i class="fas fa-plus"></i> Ajouter
+            </button>
+          </div>
+        </div>
 
               <div class="settings-section">
                 <div class="settings-section-title" data-translate="settings_appearance_title">Apparence &amp; langue</div>
@@ -7123,13 +7195,11 @@
         return tr;
       }
 
-      const selectHTML =
-        '<select id="type-' + data.id + '" class="type-select" style="width:100%;padding:4px 6px;border:1px solid #D8E8D8;border-radius:4px;font-family:\'DM Sans\',sans-serif;font-size:calc(9.5px * var(--doc-fs));background:transparent;color:#1A2A1A;cursor:pointer;text-align:center;" onchange="updateRowType(' + data.id + ', this.value);">' +
-        '<option value="">--</option>' +
-        '<option value="Événementiel" ' + (data.type === 'Événementiel' ? 'selected' : '') + '>Événementiel</option>' +
-        '<option value="Conciergerie" ' + (data.type === 'Conciergerie' ? 'selected' : '') + '>Conciergerie</option>' +
-        '<option value="Mobilité" ' + (data.type === 'Mobilité' ? 'selected' : '') + '>Mobilité</option>' +
-        '</select>';
+        const selectHTML = 
+          '<select id="type-' + data.id + '" class="type-select" style="width:100%;padding:4px 6px;border:1px solid #D8E8D8;border-radius:4px;font-family:\'DM Sans\',sans-serif;font-size:calc(9.5px * var(--doc-fs));background:transparent;color:#1A2A1A;cursor:pointer;text-align:center;" onchange="updateRowType(' + data.id + ', this.value);">' +
+          '<option value="">--</option>' +
+          buildTypeSelectOptions(data.type) +
+          '</select>';
 
       tr.innerHTML =
         '<td style="text-align:center;min-width:110px;">' + selectHTML + '</td>' +
@@ -8130,6 +8200,186 @@
         e.preventDefault();
       }
     }, true);
+  })();
+  </script>
+    <script>
+  /* ============================================================ */
+  /* TYPES DE PRESTATIONS — GESTION PARAMÉTRABLE                   */
+  /* ============================================================ */
+  (function () {
+    'use strict';
+
+    const SERVICE_TYPES_KEY = 'gestfac_service_types';
+    const DEFAULT_SERVICE_TYPES = ['Événementiel', 'Conciergerie', 'Mobilité'];
+
+    let serviceTypes = [];
+
+    function loadServiceTypes() {
+      try {
+        const raw = localStorage.getItem(SERVICE_TYPES_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed.filter(t => typeof t === 'string' && t.trim());
+          }
+        }
+      } catch (e) {
+        console.warn('Erreur chargement types de prestations:', e);
+      }
+      return [...DEFAULT_SERVICE_TYPES];
+    }
+
+    function saveServiceTypes() {
+      try {
+        localStorage.setItem(SERVICE_TYPES_KEY, JSON.stringify(serviceTypes));
+      } catch (e) {
+        console.warn('Erreur sauvegarde types de prestations:', e);
+      }
+    }
+
+    window.buildTypeSelectOptions = function (selectedValue) {
+      const val = selectedValue || serviceTypes[0] || '';
+      return serviceTypes
+        .map(t => {
+          const safeVal = t.replace(/"/g, '&quot;').replace(/</g, '&lt;');
+          const sel = (t === val) ? ' selected' : '';
+          return `<option value="${safeVal}"${sel}>${safeVal}</option>`;
+        })
+        .join('');
+    };
+
+    function refreshAllTypeSelects() {
+      document.querySelectorAll('select.type-select').forEach(select => {
+        const current = select.value;
+        const stillExists = serviceTypes.includes(current);
+        select.innerHTML = window.buildTypeSelectOptions(
+          stillExists ? current : (serviceTypes[0] || '')
+        );
+      });
+    }
+    window.refreshAllTypeSelects = refreshAllTypeSelects;
+
+    function renderServiceTypesList() {
+      const container = document.getElementById('service-types-list');
+      if (!container) return;
+      container.innerHTML = '';
+
+      if (serviceTypes.length === 0) {
+        container.innerHTML =
+          '<p style="font-size:0.8rem;color:var(--text-muted);padding:8px 0;">Aucun type configuré.</p>';
+        return;
+      }
+
+      serviceTypes.forEach((type, index) => {
+        const item = document.createElement('div');
+        item.className = 'service-type-item';
+        item.innerHTML = `
+          <span>${type.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
+          <div class="service-type-actions">
+            <button
+              type="button"
+              class="service-type-delete-btn"
+              data-index="${index}"
+              title="Supprimer"
+              ${serviceTypes.length <= 1 ? 'disabled' : ''}
+            >
+              <i class="fas fa-trash"></i>
+            </button>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+
+      container.querySelectorAll('.service-type-delete-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.index, 10);
+          deleteServiceType(idx);
+        });
+      });
+    }
+
+    function addServiceType() {
+      const input = document.getElementById('new-service-type-input');
+      if (!input) return;
+      const value = input.value.trim();
+
+      if (!value) {
+        if (typeof showToast === 'function') showToast('Veuillez saisir un nom de type.', 'warning');
+        return;
+      }
+      if (value.length > 40) {
+        if (typeof showToast === 'function') showToast('Le nom est trop long (40 caractères max).', 'warning');
+        return;
+      }
+      if (serviceTypes.some(t => t.toLowerCase() === value.toLowerCase())) {
+        if (typeof showToast === 'function') showToast('Ce type existe déjà.', 'warning');
+        return;
+      }
+
+      serviceTypes.push(value);
+      saveServiceTypes();
+      input.value = '';
+      renderServiceTypesList();
+      refreshAllTypeSelects();
+      if (typeof showToast === 'function') showToast('Type ajouté.', 'success');
+    }
+
+    function deleteServiceType(index) {
+      if (index < 0 || index >= serviceTypes.length) return;
+      if (serviceTypes.length <= 1) {
+        if (typeof showToast === 'function') showToast('Vous devez conserver au moins un type.', 'warning');
+        return;
+      }
+      const removed = serviceTypes[index];
+      if (!confirm(`Supprimer le type « ${removed} » ?`)) return;
+
+      serviceTypes.splice(index, 1);
+      saveServiceTypes();
+      renderServiceTypesList();
+      refreshAllTypeSelects();
+      if (typeof showToast === 'function') showToast('Type supprimé.', 'success');
+    }
+
+    window.ensureLineTypesExist = function (lines) {
+      if (!Array.isArray(lines)) return;
+      let changed = false;
+      lines.forEach(line => {
+        if (line && line.type && !serviceTypes.includes(line.type)) {
+          serviceTypes.push(line.type);
+          changed = true;
+        }
+      });
+      if (changed) {
+        saveServiceTypes();
+        renderServiceTypesList();
+      }
+    };
+
+    function initServiceTypesSettings() {
+      serviceTypes = loadServiceTypes();
+      renderServiceTypesList();
+
+      const addBtn = document.getElementById('add-service-type-btn');
+      const input = document.getElementById('new-service-type-input');
+
+      if (addBtn) addBtn.addEventListener('click', addServiceType);
+      if (input) {
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            addServiceType();
+          }
+        });
+      }
+    }
+
+    window.initServiceTypesSettings = initServiceTypesSettings;
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initServiceTypesSettings);
+    } else {
+      initServiceTypesSettings();
+    }
   })();
   </script>
 </body>
