@@ -180,7 +180,7 @@
       width: 30px; height: 30px; border-radius: 50%; font-size: 0.95rem;
       background: transparent; border: none; cursor: pointer; flex-shrink: 0;
     }
-    body.app-ready .sync-indicator { display: inline-flex; }
+    body.app-ready .sync-indicator { display: none !important; }
     .sync-indicator[data-state="syncing"] i { animation: sync-pulse 1s ease-in-out infinite; }
     .sync-indicator[data-state="syncing"] { animation: none !important; }
     @keyframes sync-pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
@@ -4207,6 +4207,11 @@
       if (!isFinite(n)) return 0;
       return Math.round((n + Number.EPSILON) * 100) / 100;
     }
+    // FCFA (XOF) : montants entiers. Autres devises : 2 décimales.
+    function isIntCurrency(c) { return c === 'XOF'; }
+    function roundCur(n, c) { n = Number(n); if (!isFinite(n)) return 0; return isIntCurrency(c) ? Math.round(n) : round2(n); }
+    function fracDigits(c) { return isIntCurrency(c) ? 0 : 2; }
+    function fmtNum(n, c) { return (Number(n) || 0).toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: fracDigits(c) }); }
 
     let __idSeq = 0;
     function genId(prefix) {
@@ -5362,7 +5367,7 @@
     function formatCurrency(amount, currency) {
       const symbol = getCurrencySymbol(currency || currentCurrency);
       const locale = currentLang === 'fr' ? 'fr-FR' : 'en-US';
-      return amount.toLocaleString(locale, { maximumFractionDigits: 2, minimumFractionDigits: 0 }) + ' ' + symbol;
+      return amount.toLocaleString(locale, { maximumFractionDigits: fracDigits(currency || currentCurrency), minimumFractionDigits: 0 }) + ' ' + symbol;
     }
 
     function updateChartTotals() {
@@ -6055,7 +6060,7 @@
                 legend: { display: false },
                 tooltip: {
                   callbacks: {
-                    label: ctx => t('stat_revenue') + ': ' + ctx.parsed.y.toLocaleString() + ' ' + getCurrencySymbol(currentCurrency)
+                    label: ctx => t('stat_revenue') + ': ' + fmtNum(ctx.parsed.y, currentCurrency) + ' ' + getCurrencySymbol(currentCurrency)
                   }
                 }
               },
@@ -6247,7 +6252,7 @@
         const clickAttr = isClickable ? 'onclick="openInEditor(\'' + doc.id + '\')"' : '';
         const cursorStyle = isClickable ? 'cursor:pointer;' : 'cursor:default;';
         
-        return '<div class="doc-item" ' + clickAttr + ' style="' + cursorStyle + '"><div class="doc-icon ' + iconClass + '">' + iconHtml + '</div><div class="doc-info"><div class="doc-name">' + label + '</div><div class="doc-meta"><span>' + esc(doc.number) + '</span><span>' + esc(formatDisplayDate(doc.createdAt)) + '</span><span class="doc-break"></span><span class="badge-status ' + esc(doc.status) + '">' + esc(statusLabel) + '</span></div></div><div class="doc-amount">' + convertedAmount.toLocaleString() + ' ' + symbol + '</div></div>';
+        return '<div class="doc-item" ' + clickAttr + ' style="' + cursorStyle + '"><div class="doc-icon ' + iconClass + '">' + iconHtml + '</div><div class="doc-info"><div class="doc-name">' + label + '</div><div class="doc-meta"><span>' + esc(doc.number) + '</span><span>' + esc(formatDisplayDate(doc.createdAt)) + '</span><span class="doc-break"></span><span class="badge-status ' + esc(doc.status) + '">' + esc(statusLabel) + '</span></div></div><div class="doc-amount">' + fmtNum(convertedAmount, currentCurrency) + ' ' + symbol + '</div></div>';
       }).join('');
       if (recentSearchTerm && docs.length > 10) {
         list.innerHTML += '<div style="text-align:center;padding:8px;font-size:0.75rem;color:var(--text-muted);">' + esc(t('results_found').replace('{n}', docs.length)) + '</div>';
@@ -6615,7 +6620,7 @@
       const symbol = getCurrencySymbolForCode(doc.currency || 'XOF');
       const quoteAmount = (doc.data && doc.data._quoteAmount) || 0;
       if (!quoteAmount) return '';
-      const remaining = round2(quoteAmount - (doc.amountTTC || 0));
+      const remaining = roundCur(quoteAmount - (doc.amountTTC || 0), doc.currency || 'XOF');
       const remainingStr = remaining.toLocaleString(locale, { maximumFractionDigits: 2 });
       return ' <span style="font-size:0.6rem;background:#D5DFE1;color:#2D5D67;border:1px solid #ABBEC2;border-radius:12px;padding:1px 6px;"><i class="fas fa-hand-holding-usd"></i> ' + esc(t('deposit_remaining_label')) + ': ' + remainingStr + ' ' + symbol + '</span>';
     }
@@ -6623,8 +6628,8 @@
     function invoiceCardHTML(doc) {
       const locale = currentLang === 'fr' ? 'fr-FR' : 'en-US';
       const symbol = getCurrencySymbolForCode(doc.currency || 'XOF');
-      const ht = (doc.amount || 0).toLocaleString(locale, { maximumFractionDigits: 2 });
-      const ttc = (doc.amountTTC || doc.amount || 0).toLocaleString(locale, { maximumFractionDigits: 2 });
+      const ht = fmtNum(doc.amount || 0, doc.currency || 'XOF');
+      const ttc = fmtNum(doc.amountTTC || doc.amount || 0, doc.currency || 'XOF');
       let documentDate = doc.createdAt;
       if (doc.data && doc.data.sidebar && doc.data.sidebar.f_date) documentDate = doc.data.sidebar.f_date;
       const statusLabel = STATUS_LABELS[doc.status] ? STATUS_LABELS[doc.status][currentLang] : doc.status;
@@ -6679,7 +6684,7 @@
       const displayAmount = doc.amountTTC || doc.amount || 0;
       const convertedAmount = convertCurrency(displayAmount, doc.currency || 'XOF');
       const symbol = getCurrencySymbol(currentCurrency);
-      const amount = convertedAmount ? convertedAmount.toLocaleString(locale, { maximumFractionDigits: 2 }) + ' ' + symbol : '- ' + symbol;
+      const amount = convertedAmount ? fmtNum(convertedAmount, currentCurrency) + ' ' + symbol : '- ' + symbol;
       const actionButtons = renderActionButtons(doc);
       const allDocs = getAllDocs();
       let linkedBadge = '';
@@ -6879,6 +6884,8 @@
         return;
       }
 
+      const quoteCurrency = quote.currency || 'XOF';
+      const round2 = function(n) { return roundCur(n, quoteCurrency); }; // FCFA entier
       let ht = 0;
       if (quote.data && quote.data.rows) {
         quote.data.rows.forEach(row => {
@@ -6889,11 +6896,10 @@
       const quoteSidebar = quote.data && quote.data.sidebar ? quote.data.sidebar : {};
       const tvaOn = quoteSidebar.tva_on !== undefined ? quoteSidebar.tva_on : true;
       const tvaRate = quote.tvaRate || 18;
-      const remise = computeRemise(ht, quoteSidebar);
+      const remise = computeRemise(ht, Object.assign({}, quoteSidebar, { f_currency: quoteCurrency }));
       const htNet = round2(ht - remise);
       const tva = round2(tvaOn ? htNet * tvaRate / 100 : 0);
       const totalTTC = round2(htNet + tva);
-      const quoteCurrency = quote.currency || 'XOF';
       const symbol = getCurrencySymbolForCode(quoteCurrency);
 
       const nowDate = today();
@@ -6917,7 +6923,7 @@
         invoiceData.rows = [{
           type: 'Acompte',
           desc: description,
-          prix: depositHT.toFixed(2),
+          prix: depositHT.toFixed(fracDigits(quoteCurrency)),
           qte: '1'
         }];
         invoiceData._originalRows = quote.data && quote.data.rows ? JSON.parse(JSON.stringify(quote.data.rows)) : [];
@@ -6962,9 +6968,9 @@
       pendingConvertQuoteId = null;
       
       if (targetType === 'deposit') {
-        toast(t('toast_converted') + ' (' + round2(totalTTC * 0.70).toFixed(2) + ' ' + symbol + ' TTC - 70%)', 'success');
+        toast(t('toast_converted') + ' (' + round2(totalTTC * 0.70).toFixed(fracDigits(quoteCurrency)) + ' ' + symbol + ' TTC - 70%)', 'success');
       } else {
-        toast(t('toast_converted') + ' (' + totalTTC.toFixed(2) + ' ' + symbol + ' TTC)', 'success');
+        toast(t('toast_converted') + ' (' + totalTTC.toFixed(fracDigits(quoteCurrency)) + ' ' + symbol + ' TTC)', 'success');
       }
       renderAll();
     }
@@ -6989,6 +6995,7 @@
         ? JSON.parse(JSON.stringify(deposit.data._originalRows))
         : [{ type: '', desc: '', prix: '', qte: '' }];
       const quoteCurrency = (deposit.data && deposit.data._quoteCurrency) || deposit.currency || 'XOF';
+      const round2 = function(n) { return roundCur(n, quoteCurrency); }; // FCFA entier
 
       let ht = 0;
       originalRows.forEach(row => {
@@ -6998,7 +7005,7 @@
       const tvaOn = deposit.tvaEnabled !== undefined ? deposit.tvaEnabled : true;
       const tvaRate = deposit.tvaRate || 18;
       const remiseInfo = (deposit.data && deposit.data._remiseInfo) || { on: false, type: 'percent', value: '0' };
-      const remise = computeRemise(ht, { remise_on: remiseInfo.on, remise_type: remiseInfo.type, remise_value: remiseInfo.value });
+      const remise = computeRemise(ht, { remise_on: remiseInfo.on, remise_type: remiseInfo.type, remise_value: remiseInfo.value, f_currency: quoteCurrency });
       const htNet = round2(ht - remise);
       const tva = round2(tvaOn ? htNet * tvaRate / 100 : 0);
       const totalTTC = round2(htNet + tva);
@@ -7325,7 +7332,7 @@
         }
       }
 
-      const depositAmount = round2(totalAmount * 0.70);
+      const depositAmount = roundCur(totalAmount * 0.70, quoteCurrency);
       const depositSymbol = getCurrencySymbolForCode(quoteCurrency);
 
       amountEl.textContent = amountTTC.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 2 }) + ' ' + symbol;
@@ -7347,7 +7354,7 @@
       const referenceTotal = totalAmount || (doc.data && doc.data._quoteAmount) || 0;
       if (remainingRow && remainingAmountEl) {
         if (doc.status === 'paid' && referenceTotal) {
-          const remaining = round2(referenceTotal - amountTTC);
+          const remaining = roundCur(referenceTotal - amountTTC, currency);
           remainingAmountEl.textContent = remaining.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 2 }) + ' ' + symbol;
           remainingRow.style.display = 'flex';
         } else {
@@ -7366,6 +7373,7 @@
       saveCurrentRowValues();
 
       const doc = docs[currentEditorDocId];
+      const round2 = function(n) { return roundCur(n, getEditorNativeCurrency()); }; // FCFA entier
       // (correctif) ouvrir un document le remettait en tête de "Activité récente" et le renvoyait au cloud
       // même sans aucune modification : on compare avant / après.
       const beforeSnapshot = stableStringify(Object.assign({}, doc, { updatedAt: null }));
@@ -7543,7 +7551,7 @@
 
     function formatCurrencyDisplay(n, currency) {
       const cur = currency || getEditorNativeCurrency();
-      return round2(n).toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US') + ' ' + getCurrencySymbol(cur);
+      return fmtNum(roundCur(n, cur), cur) + ' ' + getCurrencySymbol(cur);
     }
 
     const CLIENT_FIELDS = ['societe', 'nom', 'adresse', 'pays', 'tel', 'mail', 'site'];
@@ -7753,7 +7761,7 @@
       const prix = prixEl.tagName === 'INPUT' ? (parseNum(prixEl.value) || 0) : (parseNum(prixEl.textContent) || 0);
       const qte = qteEl.tagName === 'INPUT' ? (parseNum(qteEl.value) || 1) : (parseNum(qteEl.textContent) || 1);
       const nativeCurrency = getEditorNativeCurrency();
-      const rowTotalNative = (prix > 0 && qte > 0) ? round2(prix * qte) : 0;
+      const rowTotalNative = (prix > 0 && qte > 0) ? roundCur(prix * qte, nativeCurrency) : 0;
       totEl.textContent = rowTotalNative > 0 ? formatCurrencyDisplay(rowTotalNative, nativeCurrency) : '-';
     }
 
@@ -8051,7 +8059,7 @@
       if (isDeposit) {
         const prix = parseNum(data.prix);
         const qte = parseNum(data.qte);
-        const rowTotalNative = round2(prix * qte);
+        const rowTotalNative = roundCur(prix * qte, getEditorNativeCurrency());
         const displayTotal = rowTotalNative > 0 ? formatCurrencyDisplay(rowTotalNative, getEditorNativeCurrency()) : '-';
         tr.innerHTML =
           '<td style="text-align:left;font-weight:500;font-size:calc(10px * var(--doc-fs));padding:6px 10px;">' +
@@ -8189,7 +8197,7 @@
       if (!prixEl) return;
       const rawPrix = (prixEl.textContent || '').replace(/[^\d.,-]/g, '').replace(',', '.');
       if (rawPrix && !isNaN(parseFloat(rawPrix))) {
-        prixEl.textContent = parseFloat(rawPrix).toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US');
+        prixEl.textContent = fmtNum(parseFloat(rawPrix), getEditorNativeCurrency());
       }
       calcRow(id);
     }
@@ -8207,14 +8215,14 @@
       allRowsData.forEach(row => {
         const prix = parseNum(row.prix);
         const qte = parseNum(row.qte);
-        const rowTotalNative = (prix > 0 && qte > 0) ? round2(prix * qte) : 0;
+        const rowTotalNative = (prix > 0 && qte > 0) ? roundCur(prix * qte, nativeCurrency) : 0;
         htNative += rowTotalNative;
         const totEl = document.getElementById('tot-' + row.id);
         if (totEl) {
           totEl.textContent = rowTotalNative > 0 ? formatCurrencyDisplay(rowTotalNative, nativeCurrency) : '-';
         }
       });
-      htNative = round2(htNative);
+      htNative = roundCur(htNative, nativeCurrency);
 
       const remiseOnEl = document.getElementById('remise_on');
       const remiseTypeEl = document.getElementById('remise_type');
@@ -8222,13 +8230,13 @@
       const remiseOn = remiseOnEl ? remiseOnEl.checked : false;
       const remiseType = remiseTypeEl ? remiseTypeEl.value : 'percent';
       const remiseValue = remiseValueEl ? parseNum(remiseValueEl.value) : 0;
-      const remiseNative = computeRemise(htNative, { remise_on: remiseOn, remise_type: remiseType, remise_value: remiseValue });
-      const htNetNative = round2(htNative - remiseNative);
+      const remiseNative = computeRemise(htNative, { remise_on: remiseOn, remise_type: remiseType, remise_value: remiseValue, f_currency: nativeCurrency });
+      const htNetNative = roundCur(htNative - remiseNative, nativeCurrency);
 
       const tvaOn = document.getElementById('tva_on') ? document.getElementById('tva_on').checked : true;
       const tvaRate = document.getElementById('tva_rate') ? (parseFloat(document.getElementById('tva_rate').value) || 18) : 18;
-      const tvaNative = round2(tvaOn ? htNetNative * tvaRate / 100 : 0);
-      const totalNative = round2(htNetNative + tvaNative);
+      const tvaNative = roundCur(tvaOn ? htNetNative * tvaRate / 100 : 0, nativeCurrency);
+      const totalNative = roundCur(htNetNative + tvaNative, nativeCurrency);
       const showRemise = remiseOn && remiseNative > 0;
 
       document.querySelectorAll('.iv_ht').forEach(el => el.textContent = htNative > 0 ? formatCurrencyDisplay(htNative, nativeCurrency) : '-');
@@ -8256,8 +8264,8 @@
       if (!sidebar.remise_on) return 0;
       const val = parseNum(sidebar.remise_value);
       if (!(val > 0)) return 0;
-      let r = sidebar.remise_type === 'amount' ? val : round2(ht * val / 100);
-      r = round2(r);
+      let r = sidebar.remise_type === 'amount' ? val : roundCur(ht * val / 100, sidebar.f_currency);
+      r = roundCur(r, sidebar.f_currency);
       if (r > ht) r = ht;
       if (r < 0) r = 0;
       return r;
@@ -8541,11 +8549,12 @@
       const docs = Object.values(getAllDocs());
       const typeLabel = d => d.type === 'quote' ? t('quote_label') : d.type === 'invoice' ? t('invoice_label') : d.type === 'credit' ? t('credit_label') : t('deposit_label');
       const rows = docs.map(d => {
+        const fd = fracDigits(d.currency || 'XOF');
         const tva = (d.amountTTC || 0) - (d.amount || 0);
         const remiseAmount = (d.remise && d.remise.amount) ? d.remise.amount : 0;
         return [
           typeLabel(d), d.number || '', d.client || '', d.createdAt || '',
-          remiseAmount.toFixed(2), (d.amount || 0).toFixed(2), tva.toFixed(2), (d.amountTTC || 0).toFixed(2),
+          remiseAmount.toFixed(fd), (d.amount || 0).toFixed(fd), tva.toFixed(fd), (d.amountTTC || 0).toFixed(fd),
           d.currency || 'XOF', (STATUS_LABELS[d.status] ? STATUS_LABELS[d.status][currentLang] : d.status)
         ].map(csvEscape);
       });
