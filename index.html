@@ -2860,6 +2860,65 @@
     @media (max-width: 600px) {
       .service-type-add-row { flex-direction: column; align-items: stretch; }
     }
+    /* ===== DISPOSITION v4 : en-tête (logo | menu centré | devise · réglages déconnexion) ===== */
+    @media (min-width: 769px) {
+      .topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+      .topbar-left { justify-self: start; }
+      .topnav { justify-self: center; gap: 28px; }
+      .topbar-actions { justify-self: end; gap: 6px; }
+      .topbar-hello, .topbar-actions .lang-toggle, .topbar-actions .sync-indicator { display: none !important; }
+      .currency-toggle-wrapper { order: 1; margin-right: 34px; }
+      .currency-toggle, [data-theme="dark"] .currency-toggle {
+        min-width: 0; width: 38px; height: 38px; padding: 0; border-radius: 50%;
+        background: transparent; font-size: 1.05rem; font-weight: 600;
+      }
+      .currency-toggle .fa-chevron-down { display: none; }
+      .currency-dropdown { right: 0; left: auto; }
+      .topbar-settings, .topbar-logout {
+        display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px;
+        border: 0; border-radius: 50%; background: transparent; cursor: pointer; font-size: 1rem; flex-shrink: 0;
+        transition: background .2s ease, color .2s ease;
+      }
+      .topbar-settings { order: 2; color: var(--forest); }
+      [data-theme="dark"] .topbar-settings { color: var(--lime); }
+      .topbar-settings:hover, .topbar-settings.active { background: var(--lime-3); color: var(--forest); }
+      .topbar-logout { order: 3; color: #DC2626; }
+    }
+
+    /* ===== DISPOSITION v4 : page Paramètres en grille ===== */
+    @media (min-width: 700px) {
+      .settings-content {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px;
+        grid-template-areas:
+          "app  types"
+          "logo types"
+          "bg   types"
+          "emit emit"
+          "rib  rib"
+          "cgv  foot"
+          "team team"
+          "data data";
+        align-items: start;
+      }
+      .settings-content > .settings-section { min-width: 0; margin: 0; }
+      .set-types, .set-cgv, .set-foot { align-self: stretch; }
+      .set-types { display: flex; flex-direction: column; }
+      .set-types .service-types-list { flex: 1; overflow-y: auto; min-height: 0; }
+      .set-app { grid-area: app; } .set-logo { grid-area: logo; } .set-bg { grid-area: bg; }
+      .set-emit { grid-area: emit; } .set-rib { grid-area: rib; }
+      .set-cgv { grid-area: cgv; } .set-foot { grid-area: foot; }
+      .set-team { grid-area: team; } .set-data { grid-area: data; } .set-types { grid-area: types; }
+      .set-emit .settings-grid-2, .set-rib .settings-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
+      .settings-content .settings-row { flex-wrap: wrap; gap: 8px; }
+    }
+    @media (min-width: 1000px) {
+      .set-emit .settings-grid-2, .set-rib .settings-grid-2 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (min-width: 1250px) {
+      .set-emit .settings-grid-2 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .set-cgv, .set-foot { display: flex; flex-direction: column; }
+      .set-cgv .settings-textarea, .set-foot .settings-textarea { flex: 1; min-height: 140px; }
+    }
   </style>
 </head>
 <body>
@@ -2922,7 +2981,6 @@
       <button type="button" class="topnav-item" data-tab="clients" onclick="switchDashboardTab('clients');"><span data-translate="nav_clients">Clients</span></button>
       <button type="button" class="topnav-item" data-tab="quotes" onclick="switchDashboardTab('quotes');"><span data-translate="nav_quotes">Devis</span></button>
       <button type="button" class="topnav-item" data-tab="invoices" onclick="switchDashboardTab('invoices');"><span data-translate="nav_invoices">Factures</span></button>
-      <button type="button" class="topnav-item" data-tab="settings" onclick="switchDashboardTab('settings');"><span data-translate="nav_settings">Paramètres</span></button>
     </nav>
     <div class="topbar-actions">
       <button type="button" class="topbar-settings" onclick="switchDashboardTab('settings');" title="Paramètres" aria-label="Paramètres"><i class="fas fa-cog"></i></button>
@@ -3124,54 +3182,7 @@
           <div id="tab-settings" style="display:none;">
             <div class="dashboard-header"><h1 data-translate="nav_settings">Paramètres</h1></div>
             <div class="settings-content">
-              <div class="settings-section" id="team-section">
-                <div class="settings-section-title"><i class="fas fa-users"></i> <span data-translate="team_title">Équipe &amp; synchronisation</span></div>
-                <div class="settings-section-desc" data-translate="team_desc">Toutes les personnes de cet espace travaillent sur les mêmes devis, factures et clients. Les modifications apparaissent en direct sur les autres appareils.</div>
-                <div class="settings-row"><span class="settings-row-label" data-translate="team_workspace">Espace</span><div class="settings-row-control"><strong id="team-ws-name">-</strong></div></div>
-                <div class="settings-row"><span class="settings-row-label" data-translate="team_invite_code">Code d'invitation</span>
-                  <div class="settings-row-control" style="gap:8px;flex-wrap:wrap;">
-                    <code class="team-code" id="team-invite-code">-</code>
-                    <button type="button" class="btn btn-ghost btn-sm" onclick="copyInviteCode();"><i class="fas fa-copy"></i> <span data-translate="team_copy">Copier</span></button>
-                    <button type="button" class="btn btn-ghost btn-sm" id="team-regen-code-btn" onclick="regenerateInviteCode();" style="display:none;"><i class="fas fa-rotate"></i> <span data-translate="team_regen">Changer</span></button>
-                  </div>
-                </div>
-                <div class="settings-section-desc" style="margin-top:-4px;" data-translate="team_invite_help">Pour ajouter quelqu'un : il crée un compte sur cette application, puis saisit ce code.</div>
-                <div class="settings-row"><span class="settings-row-label" data-translate="team_logged_as">Connecté en tant que</span><div class="settings-row-control"><span id="team-user-email">-</span></div></div>
-                <div class="settings-row"><span class="settings-row-label" data-translate="team_sync_status">Synchronisation</span>
-                  <div class="settings-row-control" style="gap:8px;flex-wrap:wrap;">
-                    <span id="team-sync-status" style="font-size:0.8rem;color:var(--text-light);">-</span>
-                    <button type="button" class="btn btn-ghost btn-sm" onclick="manualSync();"><i class="fas fa-rotate"></i> <span data-translate="team_sync_now">Synchroniser</span></button>
-                  </div>
-                </div>
-                <div class="settings-section-title" style="font-size:0.85rem;margin-top:14px;" data-translate="team_members">Membres</div>
-                <div class="team-members" id="team-members"></div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
-                  <button type="button" class="btn btn-ghost btn-sm" onclick="importLegacyCloudData(true);"><i class="fas fa-cloud-arrow-down"></i> <span data-translate="legacy_import_btn">Récupérer l'ancienne sauvegarde cloud</span></button>
-                  <button type="button" class="btn btn-danger btn-sm" onclick="logoutFromCloud();"><i class="fas fa-right-from-bracket"></i> <span data-translate="nav_logout">Déconnexion</span></button>
-                </div>
-              </div>
-
-                      <div class="settings-section">
-          <div class="settings-section-title">Types de prestations</div>
-          <div class="settings-section-desc">
-            Personnalisez les options disponibles dans la colonne « Type » du tableau de l'éditeur.
-          </div>
-          <div id="service-types-list" class="service-types-list"></div>
-          <div class="service-type-add-row">
-            <input
-              type="text"
-              id="new-service-type-input"
-              placeholder="Nouveau type (ex: Formation, Conseil...)"
-              maxlength="40"
-              autocomplete="off"
-            />
-            <button type="button" class="btn btn-primary btn-sm" id="add-service-type-btn">
-              <i class="fas fa-plus"></i> Ajouter
-            </button>
-          </div>
-        </div>
-
-              <div class="settings-section">
+              <div class="settings-section set-app">
                 <div class="settings-section-title" data-translate="settings_appearance_title">Apparence &amp; langue</div>
                 <div class="settings-section-desc" data-translate="settings_appearance_desc">Personnalisez l'interface.</div>
                 
@@ -3219,7 +3230,7 @@
                 </div>
               </div>
 
-              <div class="settings-section">
+              <div class="settings-section set-logo">
                 <div class="settings-section-title" data-translate="settings_logo_title">Logo de l'entreprise</div>
                 <div class="settings-section-desc" data-translate="settings_logo_desc">Logo appliqué automatiquement.</div>
                 <div class="settings-upload-area">
@@ -3234,22 +3245,7 @@
                 </div>
               </div>
 
-              <div class="settings-section">
-                <div class="settings-section-title" data-translate="settings_emitter_title">Émetteur</div>
-                <div class="settings-section-desc" data-translate="settings_emitter_desc">Infos émetteur dans les documents.</div>
-                <div class="settings-grid-2">
-                  <div class="form-group"><label data-translate="emitter_company">SOCIÉTÉ</label><input type="text" id="emitter-societe" data-tph="ph_societe" placeholder="Société" onchange="saveEmitterInfo();"></div>
-                  <div class="form-group"><label data-translate="emitter_name">NOM</label><input type="text" id="emitter-nom" data-tph="ph_contact" placeholder="Nom" onchange="saveEmitterInfo();"></div>
-                  <div class="form-group"><label data-translate="emitter_address">ADRESSE</label><input type="text" id="emitter-adresse" data-tph="ph_adresse" placeholder="Adresse" onchange="saveEmitterInfo();"></div>
-                  <div class="form-group"><label data-translate="emitter_country">PAYS</label><input type="text" id="emitter-pays" data-tph="ph_pays" placeholder="Pays" onchange="saveEmitterInfo();"></div>
-                  <div class="form-group"><label data-translate="emitter_phone">TÉLÉPHONE</label><input type="text" id="emitter-tel" data-tph="ph_tel" placeholder="Téléphone" onchange="saveEmitterInfo();"></div>
-                  <div class="form-group"><label data-translate="emitter_email">EMAIL</label><input type="email" id="emitter-mail" data-tph="ph_email" placeholder="Email" onchange="saveEmitterInfo();"></div>
-                  <div class="form-group"><label data-translate="emitter_website">SITE WEB</label><input type="text" id="emitter-site" data-tph="ph_site" placeholder="Site web" onchange="saveEmitterInfo();"></div>
-                </div>
-                <button class="btn btn-primary" onclick="saveEmitterInfo();"><i class="fas fa-save"></i> <span data-translate="btn_save">Enregistrer</span></button>
-              </div>
-
-              <div class="settings-section">
+              <div class="settings-section set-bg">
                 <div class="settings-section-title" data-translate="settings_bg_title">Arrière-plan</div>
                 <div class="settings-section-desc" data-translate="settings_bg_desc">Filigrane sur chaque page.</div>
                 <div class="settings-upload-area">
@@ -3276,25 +3272,42 @@
                 </div>
               </div>
 
-              <div class="settings-section">
-                <div class="settings-section-title" data-translate="settings_cgv_title">Conditions générales de vente</div>
-                <div class="settings-section-desc" data-translate="settings_cgv_desc">Modifiez le texte des CGV qui apparaît sur tous les documents.</div>
-                <textarea class="settings-textarea" id="cgv-editor" rows="8"></textarea>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-                  <button class="btn btn-primary" onclick="saveCGV();"><i class="fas fa-save"></i> <span data-translate="settings_cgv_save">Sauvegarder les CGV</span></button>
-                </div>
+              <div class="settings-section set-types">
+          <div class="settings-section-title">Types de prestations</div>
+          <div class="settings-section-desc">
+            Personnalisez les options disponibles dans la colonne « Type » du tableau de l'éditeur.
+          </div>
+          <div id="service-types-list" class="service-types-list"></div>
+          <div class="service-type-add-row">
+            <input
+              type="text"
+              id="new-service-type-input"
+              placeholder="Nouveau type (ex: Formation, Conseil...)"
+              maxlength="40"
+              autocomplete="off"
+            />
+            <button type="button" class="btn btn-primary btn-sm" id="add-service-type-btn">
+              <i class="fas fa-plus"></i> Ajouter
+            </button>
+          </div>
               </div>
 
-              <div class="settings-section">
-                <div class="settings-section-title" data-translate="settings_footer_title">Pied de page</div>
-                <div class="settings-section-desc" data-translate="settings_footer_desc">Modifiez le texte affiché en bas de chaque page des devis et factures.</div>
-                <textarea class="settings-textarea" id="footer-editor" rows="4"></textarea>
-                <div style="display:flex;gap:8px;margin-top:12px;">
-                  <button class="btn btn-primary" onclick="saveFooterText();"><i class="fas fa-save"></i> <span data-translate="btn_save">Enregistrer</span></button>
+              <div class="settings-section set-emit">
+                <div class="settings-section-title" data-translate="settings_emitter_title">Émetteur</div>
+                <div class="settings-section-desc" data-translate="settings_emitter_desc">Infos émetteur dans les documents.</div>
+                <div class="settings-grid-2">
+                  <div class="form-group"><label data-translate="emitter_company">SOCIÉTÉ</label><input type="text" id="emitter-societe" data-tph="ph_societe" placeholder="Société" onchange="saveEmitterInfo();"></div>
+                  <div class="form-group"><label data-translate="emitter_name">NOM</label><input type="text" id="emitter-nom" data-tph="ph_contact" placeholder="Nom" onchange="saveEmitterInfo();"></div>
+                  <div class="form-group"><label data-translate="emitter_address">ADRESSE</label><input type="text" id="emitter-adresse" data-tph="ph_adresse" placeholder="Adresse" onchange="saveEmitterInfo();"></div>
+                  <div class="form-group"><label data-translate="emitter_country">PAYS</label><input type="text" id="emitter-pays" data-tph="ph_pays" placeholder="Pays" onchange="saveEmitterInfo();"></div>
+                  <div class="form-group"><label data-translate="emitter_phone">TÉLÉPHONE</label><input type="text" id="emitter-tel" data-tph="ph_tel" placeholder="Téléphone" onchange="saveEmitterInfo();"></div>
+                  <div class="form-group"><label data-translate="emitter_email">EMAIL</label><input type="email" id="emitter-mail" data-tph="ph_email" placeholder="Email" onchange="saveEmitterInfo();"></div>
+                  <div class="form-group"><label data-translate="emitter_website">SITE WEB</label><input type="text" id="emitter-site" data-tph="ph_site" placeholder="Site web" onchange="saveEmitterInfo();"></div>
                 </div>
+                <button class="btn btn-primary" onclick="saveEmitterInfo();"><i class="fas fa-save"></i> <span data-translate="btn_save">Enregistrer</span></button>
               </div>
 
-              <div class="settings-section">
+              <div class="settings-section set-rib">
                 <div class="settings-section-title" data-translate="settings_conditions_title">Conditions de règlement & RIB</div>
                 <div class="settings-section-desc" data-translate="settings_conditions_desc">Ces informations apparaîtront dans le bloc "Conditions" et "RIB" des factures d'acompte.</div>
 
@@ -3326,7 +3339,52 @@
                 </button>
               </div>
 
-              <div class="settings-section">
+              <div class="settings-section set-cgv">
+                <div class="settings-section-title" data-translate="settings_cgv_title">Conditions générales de vente</div>
+                <div class="settings-section-desc" data-translate="settings_cgv_desc">Modifiez le texte des CGV qui apparaît sur tous les documents.</div>
+                <textarea class="settings-textarea" id="cgv-editor" rows="8"></textarea>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+                  <button class="btn btn-primary" onclick="saveCGV();"><i class="fas fa-save"></i> <span data-translate="settings_cgv_save">Sauvegarder les CGV</span></button>
+                </div>
+              </div>
+
+              <div class="settings-section set-foot">
+                <div class="settings-section-title" data-translate="settings_footer_title">Pied de page</div>
+                <div class="settings-section-desc" data-translate="settings_footer_desc">Modifiez le texte affiché en bas de chaque page des devis et factures.</div>
+                <textarea class="settings-textarea" id="footer-editor" rows="4"></textarea>
+                <div style="display:flex;gap:8px;margin-top:12px;">
+                  <button class="btn btn-primary" onclick="saveFooterText();"><i class="fas fa-save"></i> <span data-translate="btn_save">Enregistrer</span></button>
+                </div>
+              </div>
+
+              <div class="settings-section set-team" id="team-section">
+                <div class="settings-section-title"><i class="fas fa-users"></i> <span data-translate="team_title">Équipe &amp; synchronisation</span></div>
+                <div class="settings-section-desc" data-translate="team_desc">Toutes les personnes de cet espace travaillent sur les mêmes devis, factures et clients. Les modifications apparaissent en direct sur les autres appareils.</div>
+                <div class="settings-row"><span class="settings-row-label" data-translate="team_workspace">Espace</span><div class="settings-row-control"><strong id="team-ws-name">-</strong></div></div>
+                <div class="settings-row"><span class="settings-row-label" data-translate="team_invite_code">Code d'invitation</span>
+                  <div class="settings-row-control" style="gap:8px;flex-wrap:wrap;">
+                    <code class="team-code" id="team-invite-code">-</code>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="copyInviteCode();"><i class="fas fa-copy"></i> <span data-translate="team_copy">Copier</span></button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="team-regen-code-btn" onclick="regenerateInviteCode();" style="display:none;"><i class="fas fa-rotate"></i> <span data-translate="team_regen">Changer</span></button>
+                  </div>
+                </div>
+                <div class="settings-section-desc" style="margin-top:-4px;" data-translate="team_invite_help">Pour ajouter quelqu'un : il crée un compte sur cette application, puis saisit ce code.</div>
+                <div class="settings-row"><span class="settings-row-label" data-translate="team_logged_as">Connecté en tant que</span><div class="settings-row-control"><span id="team-user-email">-</span></div></div>
+                <div class="settings-row"><span class="settings-row-label" data-translate="team_sync_status">Synchronisation</span>
+                  <div class="settings-row-control" style="gap:8px;flex-wrap:wrap;">
+                    <span id="team-sync-status" style="font-size:0.8rem;color:var(--text-light);">-</span>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="manualSync();"><i class="fas fa-rotate"></i> <span data-translate="team_sync_now">Synchroniser</span></button>
+                  </div>
+                </div>
+                <div class="settings-section-title" style="font-size:0.85rem;margin-top:14px;" data-translate="team_members">Membres</div>
+                <div class="team-members" id="team-members"></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="importLegacyCloudData(true);"><i class="fas fa-cloud-arrow-down"></i> <span data-translate="legacy_import_btn">Récupérer l'ancienne sauvegarde cloud</span></button>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="logoutFromCloud();"><i class="fas fa-right-from-bracket"></i> <span data-translate="nav_logout">Déconnexion</span></button>
+                </div>
+              </div>
+
+              <div class="settings-section set-data">
                 <div class="settings-section-title" data-translate="settings_data_title">Données &amp; sauvegarde</div>
                 <div class="settings-section-desc" data-translate="settings_data_desc">Exportez ou restaurez vos données en toute sécurité.</div>
                 <div style="display:flex;gap:10px;flex-wrap:wrap;">
@@ -8998,6 +9056,8 @@
       document.querySelectorAll('.topnav-item').forEach(function (b) {
         b.classList.toggle('active', !inEditor && b.getAttribute('data-tab') === currentTab);
       });
+      var gear = document.querySelector('.topbar-settings');
+      if (gear) gear.classList.toggle('active', !inEditor && currentTab === 'settings');
     }
     function updateGreeting() {
       var email = (typeof currentUser !== 'undefined' && currentUser && currentUser.email) ? currentUser.email : '';
