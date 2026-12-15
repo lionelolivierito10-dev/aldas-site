@@ -1329,6 +1329,20 @@
       font-weight: 700;
       color: #fff;
     }
+    .inv-totals-box.has-deposit-rest .inv-total-final { border-radius: 0; }
+    .inv-totals-box .iv_dep_quote_row { border-bottom: 1px solid #D8E8D8; }
+    .inv-total-row.inv-total-remaining {
+      background: #D5DFE1;
+      border-bottom: none;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .inv-total-row.inv-total-remaining .lbl,
+    .inv-total-row.inv-total-remaining .val {
+      font-size: calc(11px * var(--doc-fs));
+      font-weight: 700;
+      color: var(--teal-dark);
+    }
 
     .inv-cgv {
       margin-bottom: 12px;
@@ -3497,9 +3511,16 @@
 
           <div id="deposit-info-block" style="display:none;">
             <div class="deposit-info-box">
-              <div class="deposit-label"><i class="fas fa-info-circle"></i> <span data-translate="deposit_info_title">Acompte 70%</span></div>
+              <div class="deposit-label"><i class="fas fa-info-circle"></i> <span data-translate="deposit_info_title">Montant de l'acompte</span></div>
               <div class="deposit-amount" id="deposit-display-amount">0 FCFA</div>
-              <div class="deposit-detail" id="deposit-display-detail">Basé sur un montant total de 0 FCFA</div>
+              <div class="deposit-detail" id="deposit-display-detail">Total du devis : 0 FCFA</div>
+              <div class="no-print" id="deposit-paid-edit" style="margin-top:10px;">
+                <label for="deposit-paid-input" style="display:block;font-size:0.7rem;font-weight:600;color:var(--text-muted);margin-bottom:4px;" data-translate="deposit_paid_label">Montant payé par le client (TTC)</label>
+                <div style="display:flex;gap:6px;">
+                  <input type="text" inputmode="decimal" id="deposit-paid-input" placeholder="0" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();applyDepositPaidAmount();}" style="flex:1;min-width:0;padding:6px 9px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-family:inherit;font-size:0.85rem;font-weight:600;background:var(--panel);color:var(--text);outline:none;">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="applyDepositPaidAmount();" data-translate="deposit_paid_apply">Appliquer</button>
+                </div>
+              </div>
             </div>
             <div class="deposit-source-ref" id="deposit-source-ref">
               <i class="fas fa-link"></i> <span data-translate="deposit_source_ref">Référence du devis</span> : <strong id="deposit-quote-ref">-</strong>
@@ -3599,9 +3620,19 @@
         <button class="btn btn-primary" onclick="confirmConvert('invoice')" style="padding:14px;justify-content:center;font-size:1rem;">
           <i class="fas fa-file-invoice" style="font-size:1.2rem;"></i> <span data-translate="btn_invoice_standard">Facture standard</span>
         </button>
-        <button class="btn btn-deposit" onclick="confirmConvert('deposit')" style="padding:14px;justify-content:center;font-size:1rem;">
+        <button class="btn btn-deposit" id="convert-deposit-btn" onclick="showDepositAmountStep()" style="padding:14px;justify-content:center;font-size:1rem;">
           <i class="fas fa-hand-holding-usd" style="font-size:1.2rem;"></i> <span data-translate="btn_deposit_invoice">Facture d'acompte</span>
         </button>
+        <div id="convert-deposit-step" style="display:none;border:1.5px solid #577E86;border-radius:var(--radius-sm);padding:12px;background:rgba(87,126,134,0.06);">
+          <div class="form-group" style="margin-bottom:6px;">
+            <label for="convert-deposit-amount" data-translate="deposit_paid_label">Montant payé par le client (TTC)</label>
+            <input type="text" inputmode="decimal" id="convert-deposit-amount" placeholder="0" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmDepositConvert();}" style="width:100%;padding:8px 11px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-family:inherit;font-size:0.95rem;font-weight:600;background:var(--panel);color:var(--text);outline:none;">
+          </div>
+          <div id="convert-deposit-hint" style="font-size:0.75rem;color:var(--text-light);margin-bottom:10px;"></div>
+          <button class="btn btn-deposit" onclick="confirmDepositConvert()" style="width:100%;padding:12px;justify-content:center;">
+            <i class="fas fa-check"></i> <span data-translate="deposit_create_btn">Créer la facture d'acompte</span>
+          </button>
+        </div>
       </div>
       <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal('modal-convert');"><span data-translate="cancel">Annuler</span></button></div>
     </div>
@@ -3895,8 +3926,20 @@
         csv_ht: 'Montant HT', csv_tva: 'TVA', csv_ttc: 'Total TTC', csv_currency: 'Devise', csv_status: 'Statut',
         csv_societe: 'Société', csv_contact: 'Contact', csv_address: 'Adresse', csv_country: 'Pays',
         csv_phone: 'Téléphone', csv_email: 'Email', csv_site: 'Site web',
-        deposit_info_title: 'Acompte 70%',
-        deposit_info_based_on: 'Basé sur un montant total de',
+        deposit_info_title: 'Montant de l\'acompte',
+        deposit_info_based_on: 'Total du devis :',
+        deposit_paid_label: 'Montant payé par le client (TTC)',
+        deposit_paid_apply: 'Appliquer',
+        deposit_create_btn: 'Créer la facture d\'acompte',
+        deposit_quote_total_hint: 'Total du devis :',
+        deposit_of_quote: 'du devis',
+        total_quote_ttc: 'Total du devis (TTC)',
+        deposit_desc_tpl: 'Acompte de {amount} TTC pour le devis ({quote})',
+        deposit_desc_default: 'Acompte',
+        toast_deposit_amount_invalid: 'Saisissez le montant payé par le client',
+        toast_deposit_amount_too_high: 'Le montant dépasse le total du devis',
+        toast_deposit_amount_updated: 'Montant de l\'acompte mis à jour',
+        toast_deposit_locked: 'La facture finale a déjà été générée : le montant ne peut plus être modifié',
         deposit_source_ref: 'Référence du devis',
         deposit_quote_status: 'Statut du devis',
         deposit_no_source: 'Aucune source',
@@ -4098,8 +4141,20 @@
         csv_ht: 'Total excl.', csv_tva: 'Tax', csv_ttc: 'Total incl.', csv_currency: 'Currency', csv_status: 'Status',
         csv_societe: 'Company', csv_contact: 'Contact', csv_address: 'Address', csv_country: 'Country',
         csv_phone: 'Phone', csv_email: 'Email', csv_site: 'Website',
-        deposit_info_title: 'Deposit 70%',
-        deposit_info_based_on: 'Based on total amount of',
+        deposit_info_title: 'Deposit amount',
+        deposit_info_based_on: 'Quote total:',
+        deposit_paid_label: 'Amount paid by the client (incl. tax)',
+        deposit_paid_apply: 'Apply',
+        deposit_create_btn: 'Create deposit invoice',
+        deposit_quote_total_hint: 'Quote total:',
+        deposit_of_quote: 'of the quote',
+        total_quote_ttc: 'Quote total (incl. tax)',
+        deposit_desc_tpl: 'Deposit of {amount} incl. tax for quote ({quote})',
+        deposit_desc_default: 'Deposit',
+        toast_deposit_amount_invalid: 'Enter the amount paid by the client',
+        toast_deposit_amount_too_high: 'The amount exceeds the quote total',
+        toast_deposit_amount_updated: 'Deposit amount updated',
+        toast_deposit_locked: 'The final invoice has already been generated: the amount can no longer be changed',
         deposit_source_ref: 'Quote reference',
         deposit_quote_status: 'Quote status',
         deposit_no_source: 'No source',
@@ -6924,10 +6979,90 @@
         return;
       }
       pendingConvertQuoteId = quoteId;
+      const step = document.getElementById('convert-deposit-step');
+      const depBtn = document.getElementById('convert-deposit-btn');
+      const amountInput = document.getElementById('convert-deposit-amount');
+      if (step) step.style.display = 'none';
+      if (depBtn) depBtn.style.display = '';
+      if (amountInput) amountInput.value = '';
       openModal('modal-convert');
     }
 
-    function confirmConvert(targetType) {
+    // ---- Acompte : montant saisi librement (au lieu de 70 % automatique) ----
+    function computeQuoteTotalsTTC(quote) {
+      const cur = quote.currency || 'XOF';
+      let ht = 0;
+      ((quote.data && quote.data.rows) || []).forEach(row => {
+        ht += roundCur((parseNum(row.prix) || 0) * (parseNum(row.qte) || 0), cur);
+      });
+      ht = roundCur(ht, cur);
+      const sb = (quote.data && quote.data.sidebar) || {};
+      const tvaOn = sb.tva_on !== undefined ? sb.tva_on : true;
+      const tvaRate = quote.tvaRate || 18;
+      const remise = computeRemise(ht, Object.assign({}, sb, { f_currency: cur }));
+      const htNet = roundCur(ht - remise, cur);
+      const tva = roundCur(tvaOn ? htNet * tvaRate / 100 : 0, cur);
+      return { ht: ht, htNet: htNet, tva: tva, ttc: roundCur(htNet + tva, cur), tvaOn: tvaOn, tvaRate: tvaRate, remise: remise, currency: cur };
+    }
+
+    // Retrouve le HT qui redonne exactement le TTC payé (avec l'arrondi de la devise)
+    function depositHTFromTTC(ttc, rate, tvaOn, cur) {
+      ttc = roundCur(ttc, cur);
+      if (!tvaOn || !(rate > 0)) return ttc;
+      const unit = isIntCurrency(cur) ? 1 : 0.01;
+      const h0 = roundCur(ttc / (1 + rate / 100), cur);
+      for (let k = 0; k <= 3; k++) {
+        for (const sgn of [1, -1]) {
+          const h = roundCur(h0 + sgn * k * unit, cur);
+          if (roundCur(h + roundCur(h * rate / 100, cur), cur) === ttc) return h;
+        }
+      }
+      return h0;
+    }
+
+    // Si l'arrondi empêche de retomber pile sur le montant payé, on ajuste la TVA d'une unité
+    function depositTvaOverride(data, htNet, tva, tvaOn, cur) {
+      if (!data || !tvaOn) return tva;
+      const paid = parseNum(data._paidAmountTTC);
+      if (!(paid > 0) || (data._paidCurrency || 'XOF') !== cur) return tva;
+      const unit = isIntCurrency(cur) ? 1 : 0.01;
+      const diff = roundCur(paid - (htNet + tva), cur);
+      if (diff !== 0 && Math.abs(diff) <= unit + 1e-9) return roundCur(paid - htNet, cur);
+      return tva;
+    }
+
+    function depositDescription(amount, cur, quoteNumber) {
+      const amountStr = fmtNum(amount, cur) + ' ' + getCurrencySymbolForCode(cur);
+      if (!quoteNumber) return t('deposit_desc_default') + ' : ' + amountStr + ' TTC';
+      return t('deposit_desc_tpl').replace('{amount}', amountStr).replace('{quote}', quoteNumber);
+    }
+
+    function showDepositAmountStep() {
+      const quote = pendingConvertQuoteId ? getAllDocs()[pendingConvertQuoteId] : null;
+      if (!quote) { toast(t('toast_warning_convert'), 'warning'); return; }
+      const totals = computeQuoteTotalsTTC(quote);
+      const hint = document.getElementById('convert-deposit-hint');
+      if (hint) hint.textContent = t('deposit_quote_total_hint') + ' ' + fmtNum(totals.ttc, totals.currency) + ' ' + getCurrencySymbolForCode(totals.currency) + ' TTC';
+      const step = document.getElementById('convert-deposit-step');
+      const depBtn = document.getElementById('convert-deposit-btn');
+      if (depBtn) depBtn.style.display = 'none';
+      if (step) step.style.display = 'block';
+      const input = document.getElementById('convert-deposit-amount');
+      if (input) setTimeout(() => input.focus(), 50);
+    }
+
+    function confirmDepositConvert() {
+      const quote = pendingConvertQuoteId ? getAllDocs()[pendingConvertQuoteId] : null;
+      if (!quote) { toast(t('toast_warning_convert'), 'warning'); return; }
+      const totals = computeQuoteTotalsTTC(quote);
+      const input = document.getElementById('convert-deposit-amount');
+      const paid = roundCur(parseNum(input ? input.value : ''), totals.currency);
+      if (!(paid > 0)) { toast(t('toast_deposit_amount_invalid'), 'warning'); if (input) input.focus(); return; }
+      if (totals.ttc > 0 && paid > totals.ttc) { toast(t('toast_deposit_amount_too_high'), 'warning'); if (input) input.focus(); return; }
+      confirmConvert('deposit', paid);
+    }
+
+    function confirmConvert(targetType, depositPaidTTC) {
       if (!pendingConvertQuoteId) {
         toast(t('toast_warning_convert'), 'warning');
         return;
@@ -6970,13 +7105,15 @@
       let docAmount = htNet, docTTC = totalTTC, docLabel = t('invoice_label') + ' - ' + quote.client;
 
       if (targetType === 'deposit') {
-        const depositTTC = round2(totalTTC * 0.70);
-        const depositHT = round2(htNet * 0.70);
-        const newTva = round2(tvaOn ? depositHT * tvaRate / 100 : 0);
+        const depositTTC = round2(parseNum(depositPaidTTC));
+        if (!(depositTTC > 0)) { toast(t('toast_deposit_amount_invalid'), 'warning'); return; }
+        const depositHT = depositHTFromTTC(depositTTC, tvaRate, tvaOn, quoteCurrency);
+        const paidInfo = { _paidAmountTTC: depositTTC, _paidCurrency: quoteCurrency };
+        const newTva = depositTvaOverride(paidInfo, depositHT, round2(tvaOn ? depositHT * tvaRate / 100 : 0), tvaOn, quoteCurrency);
         const newAmountTTC = round2(depositHT + newTva);
-        
+
         const quoteNumber = quote.number || 'DEVIS-INCONNU';
-        const description = `Acompte de 70% avec TVA à ${tvaRate}% pour le devis (${quoteNumber})`;
+        const description = depositDescription(depositTTC, quoteCurrency, quoteNumber);
 
         invoiceData.rows = [{
           type: 'Acompte',
@@ -6989,6 +7126,8 @@
         invoiceData._quoteAmount = totalTTC;
         invoiceData._quoteCurrency = quoteCurrency;
         invoiceData._depositTTC = depositTTC;
+        invoiceData._paidAmountTTC = depositTTC;
+        invoiceData._paidCurrency = quoteCurrency;
         invoiceData._remiseInfo = {
           on: !!quoteSidebar.remise_on,
           type: quoteSidebar.remise_type || 'percent',
@@ -6998,7 +7137,7 @@
 
         docAmount = depositHT;
         docTTC = newAmountTTC;
-        docLabel = t('deposit_label') + ' - ' + quote.client + ' (70%)';
+        docLabel = t('deposit_label') + ' - ' + quote.client;
       }
 
       docs[invoiceId] = {
@@ -7026,7 +7165,8 @@
       pendingConvertQuoteId = null;
       
       if (targetType === 'deposit') {
-        toast(t('toast_converted') + ' (' + round2(totalTTC * 0.70).toFixed(fracDigits(quoteCurrency)) + ' ' + symbol + ' TTC - 70%)', 'success');
+        const paidTTC = docs[invoiceId].amountTTC || 0;
+        toast(t('toast_converted') + ' (' + fmtNum(paidTTC, quoteCurrency) + ' ' + symbol + ' TTC)', 'success');
       } else {
         toast(t('toast_converted') + ' (' + totalTTC.toFixed(fracDigits(quoteCurrency)) + ' ' + symbol + ' TTC)', 'success');
       }
@@ -7390,11 +7530,21 @@
         }
       }
 
-      const depositAmount = roundCur(totalAmount * 0.70, quoteCurrency);
       const depositSymbol = getCurrencySymbolForCode(quoteCurrency);
+      const locNum = currentLang === 'fr' ? 'fr-FR' : 'en-US';
 
-      amountEl.textContent = amountTTC.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 2 }) + ' ' + symbol;
-      detailEl.textContent = t('deposit_info_based_on') + ' ' + totalAmount.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 2 }) + ' ' + depositSymbol + ' → ' + depositAmount.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 2 }) + ' ' + depositSymbol + ' (70%)';
+      amountEl.textContent = amountTTC.toLocaleString(locNum, { maximumFractionDigits: 2 }) + ' ' + symbol + ' TTC';
+      if (totalAmount > 0) {
+        const pct = Math.round((amountTTC / totalAmount) * 1000) / 10;
+        detailEl.textContent = t('deposit_info_based_on') + ' ' + totalAmount.toLocaleString(locNum, { maximumFractionDigits: 2 }) + ' ' + depositSymbol + ' TTC' + (currency === quoteCurrency && amountTTC > 0 ? ' (' + pct.toLocaleString(locNum) + ' % ' + t('deposit_of_quote') + ')' : '');
+        detailEl.style.display = '';
+      } else {
+        detailEl.textContent = '';
+        detailEl.style.display = 'none';
+      }
+      const paidInput = document.getElementById('deposit-paid-input');
+      if (paidInput && document.activeElement !== paidInput) paidInput.value = amountTTC > 0 ? fmtNum(amountTTC, currency) : '';
+      if (paidInput) paidInput.disabled = !!doc.linkedTo;
       refEl.textContent = quoteRef;
       statusEl.textContent = quoteStatus;
       statusEl.className = 'badge-status';
@@ -7411,7 +7561,7 @@
       const viewFinalBtn = document.getElementById('deposit-view-final-btn');
       const referenceTotal = totalAmount || (doc.data && doc.data._quoteAmount) || 0;
       if (remainingRow && remainingAmountEl) {
-        if (doc.status === 'paid' && referenceTotal) {
+        if (referenceTotal) {
           const remaining = roundCur(referenceTotal - amountTTC, currency);
           remainingAmountEl.textContent = remaining.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 2 }) + ' ' + symbol;
           remainingRow.style.display = 'flex';
@@ -7421,6 +7571,55 @@
       }
       if (generateBtn) generateBtn.style.display = (doc.status === 'paid' && !doc.linkedTo) ? 'flex' : 'none';
       if (viewFinalBtn) viewFinalBtn.style.display = (doc.status === 'paid' && doc.linkedTo) ? 'flex' : 'none';
+    }
+
+    function applyDepositPaidAmount() {
+      if (!currentEditorDocId || currentDocType !== 'deposit') return;
+      const docs = getAllDocs();
+      const doc = docs[currentEditorDocId];
+      if (!doc) return;
+      if (doc.linkedTo) { toast(t('toast_deposit_locked'), 'warning'); return; }
+      const input = document.getElementById('deposit-paid-input');
+      const cur = getEditorNativeCurrency();
+      const paid = roundCur(parseNum(input ? input.value : ''), cur);
+      if (!(paid > 0)) { toast(t('toast_deposit_amount_invalid'), 'warning'); if (input) input.focus(); return; }
+      let quote = doc.convertedFrom ? docs[doc.convertedFrom] : null;
+      if (quote && (quote.currency || 'XOF') === cur) {
+        const qTotal = quote.amountTTC || (doc.data && doc.data._quoteAmount) || 0;
+        if (qTotal > 0 && paid > qTotal) { toast(t('toast_deposit_amount_too_high'), 'warning'); if (input) input.focus(); return; }
+      }
+      const tvaOn = document.getElementById('tva_on') ? document.getElementById('tva_on').checked : (doc.tvaEnabled !== false);
+      const tvaRate = document.getElementById('tva_rate') ? (parseFloat(document.getElementById('tva_rate').value) || 18) : (doc.tvaRate || 18);
+      const ht = depositHTFromTTC(paid, tvaRate, tvaOn, cur);
+      const quoteNumber = (quote && quote.number) || (doc.data && doc.data._quoteNumber) || '';
+      const desc = depositDescription(paid, cur, quoteNumber);
+
+      if (!allRowsData.length) allRowsData.push({ id: 1, type: 'Acompte', desc: '', prix: '', qte: '1' });
+      const row = allRowsData[0];
+      row.prix = ht.toFixed(fracDigits(cur));
+      row.qte = '1';
+      row.desc = desc;
+      if (!row.type) row.type = 'Acompte';
+      const prixEl = document.getElementById('prix-' + row.id);
+      const qteEl = document.getElementById('qte-' + row.id);
+      const descEl = document.getElementById('desc-' + row.id);
+      if (prixEl) { if (prixEl.tagName === 'INPUT') prixEl.value = row.prix; else prixEl.textContent = row.prix; }
+      if (qteEl) { if (qteEl.tagName === 'INPUT') qteEl.value = '1'; else qteEl.textContent = '1'; }
+      if (descEl) descEl.textContent = desc;
+
+      doc.data = doc.data || {};
+      doc.data._paidAmountTTC = paid;
+      doc.data._paidCurrency = cur;
+      doc.data._depositTTC = paid;
+      saveDocs(docs);
+
+      if (input) input.blur();
+      if (!prixEl) rebuildInvoice();
+      calcTotals();
+      saveEditorData();
+      calcTotals();
+      updateAutosaveIndicator();
+      toast(t('toast_deposit_amount_updated'), 'success');
     }
 
     function saveEditorData() {
@@ -7478,7 +7677,8 @@
 
       const tvaOn = doc.data.sidebar.tva_on !== undefined ? doc.data.sidebar.tva_on : true;
       const tvaRate = parseFloat(doc.data.sidebar.tva_rate) || 18;
-      const tva = round2(tvaOn ? htNet * tvaRate / 100 : 0);
+      let tva = round2(tvaOn ? htNet * tvaRate / 100 : 0);
+      if (doc.type === 'deposit') tva = depositTvaOverride(doc.data, htNet, tva, tvaOn, getEditorNativeCurrency());
 
       doc.amount = htNet;
       doc.amountTTC = round2(htNet + tva);
@@ -7840,7 +8040,7 @@
 
     function appendTotalsBlock(content) {
       const wrap = document.createElement('div');
-      wrap.innerHTML = '<div class="inv-totals"><div class="inv-totals-box"><div class="inv-total-row"><span class="lbl" data-translate="total_ht">Total HT</span><span class="val iv_ht">-</span></div><div class="inv-total-row iv_remise_row" style="display:none;"><span class="lbl iv_remise_lbl">Remise</span><span class="val iv_remise">-</span></div><div class="inv-total-row iv_ht_net_row" style="display:none;"><span class="lbl" data-translate="total_ht_net">Total HT net</span><span class="val iv_ht_net">-</span></div><div class="inv-total-row iv_tva_row"><span class="lbl iv_tva_lbl">TVA (18 %)</span><span class="val iv_tva">-</span></div><div class="inv-total-final"><span class="lbl" data-translate="total_ttc">TOTAL TTC</span><span class="val iv_total">-</span></div></div></div>';
+      wrap.innerHTML = '<div class="inv-totals"><div class="inv-totals-box"><div class="inv-total-row"><span class="lbl" data-translate="total_ht">Total HT</span><span class="val iv_ht">-</span></div><div class="inv-total-row iv_remise_row" style="display:none;"><span class="lbl iv_remise_lbl">Remise</span><span class="val iv_remise">-</span></div><div class="inv-total-row iv_ht_net_row" style="display:none;"><span class="lbl" data-translate="total_ht_net">Total HT net</span><span class="val iv_ht_net">-</span></div><div class="inv-total-row iv_tva_row"><span class="lbl iv_tva_lbl">TVA (18 %)</span><span class="val iv_tva">-</span></div><div class="inv-total-final"><span class="lbl" data-translate="total_ttc">TOTAL TTC</span><span class="val iv_total">-</span></div><div class="inv-total-row iv_dep_quote_row" style="display:none;"><span class="lbl" data-translate="total_quote_ttc">Total du devis (TTC)</span><span class="val iv_dep_quote">-</span></div><div class="inv-total-row inv-total-remaining iv_dep_rest_row" style="display:none;"><span class="lbl" data-translate="final_remaining_label">Reste à payer</span><span class="val iv_dep_rest">-</span></div></div></div>';
       const el = wrap.firstElementChild;
       content.appendChild(el);
       return el;
@@ -8121,7 +8321,7 @@
         const displayTotal = rowTotalNative > 0 ? formatCurrencyDisplay(rowTotalNative, getEditorNativeCurrency()) : '-';
         tr.innerHTML =
           '<td style="text-align:left;font-weight:500;font-size:calc(10px * var(--doc-fs));padding:6px 10px;">' +
-          '<span id="desc-' + data.id + '" style="font-family:\'DM Sans\',sans-serif;min-width:60px;display:inline-block;width:100%;">' + esc(data.desc || 'Acompte de 70 %') + '</span>' +
+          '<span id="desc-' + data.id + '" style="font-family:\'DM Sans\',sans-serif;min-width:60px;display:inline-block;width:100%;">' + esc(data.desc || t('deposit_desc_default')) + '</span>' +
           '</td>' +
           '<td style="text-align:right;font-weight:600;font-size:calc(10px * var(--doc-fs));padding:6px 10px;">' +
           '<span id="tot-' + data.id + '" style="font-family:\'DM Sans\',sans-serif;">' + displayTotal + '</span>' +
@@ -8293,8 +8493,28 @@
 
       const tvaOn = document.getElementById('tva_on') ? document.getElementById('tva_on').checked : true;
       const tvaRate = document.getElementById('tva_rate') ? (parseFloat(document.getElementById('tva_rate').value) || 18) : 18;
-      const tvaNative = roundCur(tvaOn ? htNetNative * tvaRate / 100 : 0, nativeCurrency);
+      let tvaNative = roundCur(tvaOn ? htNetNative * tvaRate / 100 : 0, nativeCurrency);
+      let depQuoteTotal = 0;
+      if (currentDocType === 'deposit' && currentEditorDocId) {
+        const allD = getAllDocs();
+        const depDoc = allD[currentEditorDocId];
+        if (depDoc) {
+          tvaNative = depositTvaOverride(depDoc.data, htNetNative, tvaNative, tvaOn, nativeCurrency);
+          const srcQuote = depDoc.convertedFrom ? allD[depDoc.convertedFrom] : null;
+          if (srcQuote && (srcQuote.currency || 'XOF') === nativeCurrency && srcQuote.amountTTC > 0) {
+            depQuoteTotal = srcQuote.amountTTC;
+          } else if (depDoc.data && depDoc.data._quoteAmount > 0 && (depDoc.data._quoteCurrency || 'XOF') === nativeCurrency) {
+            depQuoteTotal = depDoc.data._quoteAmount;
+          }
+        }
+      }
       const totalNative = roundCur(htNetNative + tvaNative, nativeCurrency);
+      const showDepRest = currentDocType === 'deposit' && depQuoteTotal > 0 && totalNative > 0;
+      const depRest = showDepRest ? Math.max(0, roundCur(depQuoteTotal - totalNative, nativeCurrency)) : 0;
+      document.querySelectorAll('.iv_dep_quote').forEach(el => el.textContent = showDepRest ? formatCurrencyDisplay(depQuoteTotal, nativeCurrency) : '-');
+      document.querySelectorAll('.iv_dep_rest').forEach(el => el.textContent = showDepRest ? formatCurrencyDisplay(depRest, nativeCurrency) : '-');
+      document.querySelectorAll('.iv_dep_quote_row, .iv_dep_rest_row').forEach(el => el.style.display = showDepRest ? '' : 'none');
+      document.querySelectorAll('.inv-totals-box').forEach(el => el.classList.toggle('has-deposit-rest', showDepRest));
       const showRemise = remiseOn && remiseNative > 0;
 
       document.querySelectorAll('.iv_ht').forEach(el => el.textContent = htNative > 0 ? formatCurrencyDisplay(htNative, nativeCurrency) : '-');
