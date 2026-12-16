@@ -1188,6 +1188,23 @@
     }
     .inv-table tbody tr:hover .row-del-out { opacity: 1; }
     .row-del-out:hover { background: #DC2626; border-color: #DC2626; color: #FFFFFF; }
+    /* Déplacer une ligne vers le haut / le bas (à gauche du tableau) */
+    .inv-table tbody tr td.td-type { position: relative; }
+    .row-move-out {
+      position: absolute; right: calc(100% + 9px); top: 50%; transform: translateY(-50%);
+      display: inline-flex; gap: 3px;
+    }
+    .row-move-btn {
+      width: 24px; height: 24px; border-radius: 8px; cursor: pointer; padding: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 0.65rem; background: #FFFFFF; color: #2D5D67; border: 1px solid #A8C8C8;
+      opacity: .6; transition: var(--transition);
+    }
+    .inv-table tbody tr:hover .row-move-btn { opacity: 1; }
+    .row-move-btn:hover:not(:disabled) { background: #2D5D67; border-color: #2D5D67; color: #FFFFFF; }
+    .row-move-btn:disabled { opacity: .2 !important; cursor: default; }
+    .inv-table tbody tr.row-moved td { animation: rowMovedFlash .9s ease; }
+    @keyframes rowMovedFlash { 0% { background: #DFF5E1; } 100% { background: transparent; } }
     .inv-table thead tr th {
       padding: 8px 10px;
       font-size: calc(10px * var(--doc-fs));
@@ -1427,7 +1444,7 @@
     .pdf-exporting [contenteditable="true"] { border-bottom: none !important; }
     .pdf-exporting .type-select { border: none !important; background: transparent !important; -webkit-appearance: none !important; appearance: none !important; }
     .pdf-exporting .row-actions-bottom, .pdf-exporting .btn-add-line-container,
-    .pdf-exporting .ra-btn-bottom, .pdf-exporting .row-del-out { display: none !important; }
+    .pdf-exporting .ra-btn-bottom, .pdf-exporting .row-del-out, .pdf-exporting .row-move-out { display: none !important; }
 
     @media print {
       @page {
@@ -2071,6 +2088,8 @@
       .inv-scale-box { display: block; position: relative; flex: 0 0 auto; margin: 0 auto; }
       #invoice { margin: 0; transform-origin: 0 0; }
       .row-del-out { width: 26px; height: 26px; left: calc(100% + 6px); font-size: 0.72rem; }
+      .row-move-out { right: calc(100% + 6px); }
+      .row-move-btn { width: 26px; height: 26px; font-size: 0.72rem; opacity: .85; }
 
       .mobile-zoom-bar { position: absolute; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 40; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--primary-dark); color: #fff; box-shadow: 0 6px 22px rgba(0,0,0,0.35); }
       #panel-editor.active[data-mtab="doc"] .mobile-zoom-bar { display: flex; }
@@ -3864,6 +3883,7 @@
         btn_new_client: 'Nouveau client', btn_new_quote: 'Nouveau devis', btn_new_invoice: 'Nouvelle facture',
         btn_new_document: 'Nouveau document', btn_refresh: 'Actualiser', btn_save: 'Enregistrer',
         btn_close: 'Fermer', btn_select: 'Sélectionner', btn_add: 'Ajouter', btn_delete: 'Supprimer',
+        btn_move_up: 'Monter la ligne (Alt+↑)', btn_move_down: 'Descendre la ligne (Alt+↓)',
         btn_demo_data: 'Charger des données de démo',
         subtab_all: 'Tous', subtab_invoices: 'Factures', subtab_credits: 'Avoirs', subtab_deposits: 'Factures d\'acompte',
         filter_all: 'Tous', filter_draft: 'Provisoires', filter_issued: 'Finalisés', filter_converted: 'Convertis',
@@ -4079,6 +4099,7 @@
         btn_new_client: 'New client', btn_new_quote: 'New quote', btn_new_invoice: 'New invoice',
         btn_new_document: 'New document', btn_refresh: 'Refresh', btn_save: 'Save',
         btn_close: 'Close', btn_select: 'Select', btn_add: 'Add', btn_delete: 'Delete',
+        btn_move_up: 'Move row up (Alt+↑)', btn_move_down: 'Move row down (Alt+↓)',
         btn_demo_data: 'Load demo data',
         subtab_all: 'All', subtab_invoices: 'Invoices', subtab_credits: 'Credit notes', subtab_deposits: 'Deposit invoices',
         filter_all: 'All', filter_draft: 'Drafts', filter_issued: 'Issued', filter_converted: 'Converted',
@@ -8348,8 +8369,17 @@
           buildTypeSelectOptions(data.type) +
           '</select>';
 
+      const rowIdx = allRowsData.findIndex(r => r.id === data.id);
+      const isFirstRow = rowIdx <= 0;
+      const isLastRow = rowIdx === -1 || rowIdx >= allRowsData.length - 1;
+      const moveHTML =
+        '<span class="row-move-out no-print">' +
+          '<button type="button" class="row-move-btn" title="' + esc(t('btn_move_up')) + '" aria-label="' + esc(t('btn_move_up')) + '"' + (isFirstRow ? ' disabled' : '') + ' onclick="moveRow(' + data.id + ', -1);"><i class="fas fa-arrow-up"></i></button>' +
+          '<button type="button" class="row-move-btn" title="' + esc(t('btn_move_down')) + '" aria-label="' + esc(t('btn_move_down')) + '"' + (isLastRow ? ' disabled' : '') + ' onclick="moveRow(' + data.id + ', 1);"><i class="fas fa-arrow-down"></i></button>' +
+        '</span>';
+
       tr.innerHTML =
-        '<td style="text-align:center;min-width:110px;">' + selectHTML + '</td>' +
+        '<td class="td-type" style="text-align:center;min-width:110px;">' + moveHTML + selectHTML + '</td>' +
         '<td><span contenteditable="true" data-ph="' + esc(t('th_desc')) + '" id="desc-' + data.id + '" style="font-family:\'DM Sans\',sans-serif;min-width:60px;display:inline-block;width:100%;">' + esc(data.desc || '') + '</span></td>' +
         '<td style="text-align:right;"><span contenteditable="true" data-ph="0" id="prix-' + data.id + '" style="font-family:\'DM Sans\',sans-serif;min-width:60px;display:inline-block;text-align:right;direction:ltr;">' + esc(data.prix || '') + '</span><span class="prix-currency-symbol" id="prix-cur-' + data.id + '" style="font-family:\'DM Sans\',sans-serif;font-size:calc(9px * var(--doc-fs));color:#6B8068;margin-left:3px;">' + esc(curSym) + '</span></td>' +
         '<td style="text-align:center;"><span contenteditable="true" data-ph="1" id="qte-' + data.id + '" style="font-family:\'DM Sans\',sans-serif;min-width:20px;display:inline-block;text-align:center;">' + esc(data.qte || '') + '</span></td>' +
@@ -8378,7 +8408,45 @@
         qteEl.addEventListener('input', function() { calcRow(data.id); });
         qteEl.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); qteEl.blur(); } });
       }
+      // Raccourci clavier : Alt + flèche haut / bas pour déplacer la ligne en cours d'édition
+      tr.addEventListener('keydown', function(e) {
+        if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+        e.preventDefault();
+        const focusId = document.activeElement && tr.contains(document.activeElement) ? document.activeElement.id : '';
+        moveRow(data.id, e.key === 'ArrowUp' ? -1 : 1, focusId);
+      });
       return tr;
+    }
+
+    function moveRow(id, direction, focusId) {
+      saveCurrentRowValues();
+      const idx = allRowsData.findIndex(r => r.id === id);
+      const target = idx + direction;
+      if (idx === -1 || target < 0 || target >= allRowsData.length) return;
+      const moved = allRowsData.splice(idx, 1)[0];
+      allRowsData.splice(target, 0, moved);
+      rebuildInvoice();
+      autoSave();
+
+      const rowEl = document.getElementById('row-' + id);
+      if (!rowEl) return;
+      rowEl.classList.add('row-moved');
+      setTimeout(() => rowEl.classList.remove('row-moved'), 900);
+      if (focusId) {
+        const el = document.getElementById(focusId);
+        if (el) el.focus({ preventScroll: true });
+      }
+      // Garder la ligne déplacée visible (utile quand elle change de page),
+      // après la restauration du défilement faite par rebuildInvoice()
+      setTimeout(() => {
+        const previewPane = document.querySelector('.preview-pane');
+        if (!previewPane || !document.body.contains(rowEl)) return;
+        const rowRect = rowEl.getBoundingClientRect();
+        const paneRect = previewPane.getBoundingClientRect();
+        if (rowRect.top < paneRect.top + 40 || rowRect.bottom > paneRect.bottom - 40) {
+          previewPane.scrollTop += rowRect.top - paneRect.top - paneRect.height / 2;
+        }
+      }, 60);
     }
 
     function updateRowType(id, value) {
